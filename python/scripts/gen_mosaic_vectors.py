@@ -47,7 +47,7 @@ _SYMBOL_CASES = [
     ("all-solid", b"\x55" * 16, ""),
     ("all-left-half", b"\xaa" * 16, ""),
     ("each-glyph", b"\x1b" * 16, ""),
-    ("described", b"\x1b" * 16, 'id <a&b> "q" \x08 end'),
+    ("described", b"\x1b" * 16, 'id <a&b> "q" \x08 \r\n\t \x85 \ufffe end'),
 ]
 
 

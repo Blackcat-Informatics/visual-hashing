@@ -37,7 +37,7 @@
 //! # Ok::<(), Box<dyn core::error::Error>>(())
 //! ```
 //!
-//! Both renderings are byte-for-byte deterministic and gated by a frozen
+//! Every rendering is byte-for-byte deterministic and gated by a frozen
 //! conformance corpus, so independent implementations agree exactly.
 //!
 //! The crate has **no runtime dependencies** and works on `no_std` targets and

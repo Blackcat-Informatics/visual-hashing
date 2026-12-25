@@ -18,7 +18,7 @@ const SYMBOL_BYTES: usize = 16;
 
 /// The coordinate of each row and column of the grid, in SVG user units. A
 /// cell is 8 units square. The grid starts 16 units from the top and left
-/// edges of the picture: a quiet zone of 6 units, the 6-unit orientation ring
+/// edges of the picture: a quiet zone of 6 units, the 6-unit orientation bar
 /// and a 4-unit gap. The coordinates are text so that writing a cell formats
 /// no number.
 const OFFSETS: [&str; Mosaic::SIDE] = ["16", "24", "32", "40", "48", "56", "64", "72"];
@@ -180,8 +180,10 @@ impl<'a> MosaicSvg<'a> {
     /// Attach a description, such as the exact canonical identity the picture
     /// stands for. It becomes the accessible description of the picture.
     ///
-    /// The text is escaped. A character that XML does not allow is written as
-    /// U+FFFD. The description does not change any drawn shape.
+    /// The text is escaped, and a carriage return is written as a character
+    /// reference so that an XML parser keeps it. A control character other
+    /// than tab, line feed and carriage return is written as U+FFFD, as are
+    /// U+FFFE and U+FFFF. The description does not change any drawn shape.
     #[must_use]
     pub const fn described(mut self, description: &'a str) -> Self {
         self.description = Some(description);
@@ -196,7 +198,8 @@ fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
             '&' => f.write_str("&amp;")?,
             '<' => f.write_str("&lt;")?,
             '>' => f.write_str("&gt;")?,
-            '\t' | '\n' | '\r' => fmt::Write::write_char(f, ch)?,
+            '\r' => f.write_str("&#13;")?,
+            '\t' | '\n' => fmt::Write::write_char(f, ch)?,
             ch if ch.is_control() || matches!(ch, '\u{fffe}' | '\u{ffff}') => {
                 fmt::Write::write_char(f, '\u{fffd}')?;
             }

@@ -64,8 +64,8 @@ def _rows(theme: str) -> str:
 _STYLE = """
 body{margin:0;font:14px sans-serif}
 section{padding:16px}
-.light{background:#f4f4f4;color:#111}
-.dark{background:#16181c;color:#eee}
+.light{background:whitesmoke;color:black}
+.dark{background:rgb(22,24,28);color:white}
 .row{display:flex;flex-wrap:wrap;gap:24px}
 .pair{display:flex;gap:6px;align-items:flex-start}
 .m{display:inline-block}

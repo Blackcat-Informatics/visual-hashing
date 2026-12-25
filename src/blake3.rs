@@ -4,8 +4,8 @@
 //! A one-shot BLAKE3 extendable-output function.
 //!
 //! This crate needs exactly one thing from BLAKE3: the XOF stream of a byte
-//! slice it already holds in full — in practice nine bytes of it, derived from
-//! a 32-byte public key. That is a small enough slice of the function to carry
+//! slice it already holds in full — in practice at most 16 bytes of it, derived
+//! from a 32-byte key or digest. That is a small enough slice of the function to carry
 //! in-tree, and carrying it keeps `visual-hashing` at zero runtime
 //! dependencies.
 //!

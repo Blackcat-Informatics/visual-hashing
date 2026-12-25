@@ -176,7 +176,9 @@ def _xml_text(text: str) -> str:
             out.append("&lt;")
         elif ch == ">":
             out.append("&gt;")
-        elif ch in "\t\n\r":
+        elif ch == "\r":
+            out.append("&#13;")
+        elif ch in "\t\n":
             out.append(ch)
         elif code < 0x20 or 0x7F <= code <= 0x9F or code in (0xFFFE, 0xFFFF):
             out.append("\ufffd")

@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 Thanks for your interest in `visual-hashing`.
 
 This repository contains one Rust crate plus the conformance vectors that pin
-its emojihash and randomart output. Behavior changes must update the generated
+its emojihash, randomart and mosaic output. Behavior changes must update the generated
 vectors and keep the Rust implementation byte-for-byte compatible with the
 reference data.
 

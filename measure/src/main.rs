@@ -16,6 +16,22 @@ use visual_hashing::{emojihash, randomart, EmojiHash, Mosaic, Randomart, DEFAULT
 
 const ROUNDS: u32 = 200_000;
 
+/// A fixed buffer that accepts text until it is full.
+struct StackSink {
+    bytes: [u8; 2048],
+    len: usize,
+}
+
+impl std::fmt::Write for StackSink {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        let end = self.len + text.len();
+        let room = self.bytes.get_mut(self.len..end).ok_or(std::fmt::Error)?;
+        room.copy_from_slice(text.as_bytes());
+        self.len = end;
+        Ok(())
+    }
+}
+
 /// Time `work` over `ROUNDS` calls and print the mean in nanoseconds.
 fn time(name: &str, mut work: impl FnMut()) {
     for _ in 0..ROUNDS / 10 {
@@ -60,6 +76,17 @@ fn main() {
         buffer.clear();
         write!(buffer, "{}", black_box(&art)).expect("a String accepts text");
     });
+
+    // A sink on the stack: the write reaches no allocator.
+    let mut stack = StackSink {
+        bytes: [0; 2048],
+        len: 0,
+    };
+    time("Mosaic svg into a stack buffer", || {
+        stack.len = 0;
+        write!(stack, "{}", black_box(&mosaic).svg()).expect("the buffer holds the document");
+    });
+    black_box(&stack.bytes[..stack.len]);
 
     println!("-- derivation and emission into a new String");
     time("Mosaic::from_digest + svg().to_string()", || {
