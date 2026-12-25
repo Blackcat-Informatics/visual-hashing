@@ -14,7 +14,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use visual_hashing::{emoji_indices, emojihash, emojihash_labels, randomart};
+use visual_hashing::{
+    emoji_indices, emojihash, emojihash_labels, randomart, EmojiHash, ParseError, Randomart,
+};
 
 fn vectors_dir(kind: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -258,6 +260,17 @@ fn emojihash_vectors() {
             v["labels"].str(),
             "{path:?}"
         );
+
+        // The typed value writes the frozen text, and both written forms
+        // parse back to a value that matches the vector's data.
+        let hash = EmojiHash::new(&data, length).expect("vector lengths are in range");
+        assert_eq!(hash.to_string(), v["emoji"].str(), "{path:?}");
+        assert_eq!(hash.labels().to_string(), v["labels"].str(), "{path:?}");
+        for form in ["emoji", "labels"] {
+            let parsed: EmojiHash = v[form].str().parse().expect("a frozen fingerprint parses");
+            assert_eq!(parsed, hash, "{path:?} {form}");
+            assert!(parsed.matches(&data), "{path:?} {form}");
+        }
     }
     assert!(
         paths.len() >= 4,
@@ -272,17 +285,73 @@ fn randomart_vectors() {
     for path in &paths {
         let v = read_vector(path, &["art", "data", "label"]);
         let data = unhex(v["data"].str());
-        assert_eq!(
-            randomart(&data, v["label"].str()),
-            v["art"].str(),
-            "{path:?}"
-        );
+        let label = v["label"].str();
+        assert_eq!(randomart(&data, label), v["art"].str(), "{path:?}");
+
+        let art = Randomart::new(&data);
+        assert_eq!(art.labelled(label).to_string(), v["art"].str(), "{path:?}");
+        if label.is_empty() {
+            assert_eq!(art.to_string(), v["art"].str(), "{path:?}");
+        }
     }
     assert!(
         paths.len() >= 5,
         "expected randomart vectors, found {}",
         paths.len()
     );
+}
+
+/// BEHAVIOR: a fingerprint as a person writes or speaks it parses to the same
+/// value as the canonical text, and a different key does not match it.
+#[test]
+fn a_fingerprint_read_back_by_a_person_is_checked() {
+    let key = b"\x00\x01\x02\x03";
+    let shown = EmojiHash::new(key, 6).expect("six symbols are in range");
+    assert_eq!(shown.to_string(), "🍑 🦂 🥥 🦉 🐌 🦀");
+    assert_eq!(
+        shown.paired().to_string(),
+        "🍑 peach, 🦂 scorpion, 🥥 coconut, 🦉 owl, 🐌 snail, 🦀 crab"
+    );
+
+    for written in [
+        "🍑🦂🥥🦉🐌🦀",
+        "🍑\u{fe0f} 🦂,🥥\t🦉\n🐌  🦀",
+        "  Peach, SCORPION, coconut, owl, snail, crab ",
+    ] {
+        assert_eq!(written.parse(), Ok(shown), "{written:?}");
+    }
+    assert!(shown.matches(key));
+    assert!(!shown.matches(b"\x00\x01\x02\x04"));
+
+    // A hyphenated name is accepted as two spoken words.
+    let spoken: EmojiHash = "tropical fish lady beetle"
+        .parse()
+        .expect("two-word names parse");
+    assert_eq!(spoken.labels().to_string(), "tropical-fish lady-beetle");
+}
+
+/// FAILURE PATH: text that is not a fingerprint is refused with the reason and,
+/// for an unknown symbol, the byte offset where it starts.
+#[test]
+fn malformed_fingerprints_are_rejected() {
+    let cases: &[(&str, ParseError)] = &[
+        ("", ParseError::Empty),
+        (" , \n", ParseError::Empty),
+        ("peach walrus", ParseError::UnknownSymbol { at: 6 }),
+        ("tropical", ParseError::UnknownSymbol { at: 0 }),
+        ("tropical owl", ParseError::UnknownSymbol { at: 0 }),
+        ("🍑 🚀", ParseError::UnknownSymbol { at: 5 }),
+        // Unknown text is unknown whatever form the rest has.
+        ("peach 7", ParseError::UnknownSymbol { at: 6 }),
+        ("peach 🚀", ParseError::UnknownSymbol { at: 6 }),
+        ("🍑 walrus", ParseError::UnknownSymbol { at: 5 }),
+        ("🍑peach", ParseError::MixedForms),
+        ("🍑 peach", ParseError::MixedForms),
+        ("peach 🍑", ParseError::MixedForms),
+    ];
+    for (text, want) in cases {
+        assert_eq!(text.parse::<EmojiHash>(), Err(*want), "{text:?}");
+    }
 }
 
 #[test]

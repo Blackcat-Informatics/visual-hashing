@@ -17,10 +17,12 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
 - **emojihash** — a BLAKE3-XOF digest sliced into 6-bit symbols indexing a fixed,
   nameable 64-emoji alphabet. Short, glanceable, and *speakable* (`pig duck monkey …`),
   so two people can verify a fingerprint over the phone.
-- **randomart** — the OpenSSH-style "Drunken Bishop" ASCII-art grid you already know
-  from `ssh-keygen -lv`.
+- **randomart** — a "Drunken Bishop" ASCII-art grid, drawn with the walk and the
+  character ramp of `ssh-keygen -lv`.
 
-Both are pure, deterministic, byte-for-byte stable functions of the input.
+Both are pure, deterministic, byte-for-byte stable functions of the input. An emoji
+fingerprint that a person typed or read back can be parsed and checked against the
+bytes it should describe.
 
 ## What it looks like
 
@@ -43,7 +45,8 @@ randomart   +--[ED25519 256   ]+
             +----------------+
 ```
 
-Flip a single bit of the key and both renderings change completely — that is the point.
+Flip a single bit of the key and the emoji change completely. The randomart follows the
+bytes it is given, so draw it from a digest of the key and it changes completely too.
 
 ## Install
 
@@ -58,22 +61,111 @@ use visual_hashing::{emojihash, emojihash_labels, randomart};
 
 let key: &[u8] = b"\x00\x01\x02\x03"; // any bytes: a public key, a file digest, …
 
-// A short, speakable emoji fingerprint (11 digits is the conventional length).
-println!("{}", emojihash(key, 11));        // 🍑 🦂 🥥 🦉 🐌 🦀 🌽 🐳 🐻 🍒 🐶
-println!("{}", emojihash_labels(key, 11)); // peach scorpion coconut …  (the same digits, named)
+// A short, speakable emoji fingerprint (11 symbols is the conventional length).
+assert_eq!(emojihash(key, 11), "🍑 🦂 🥥 🦉 🐌 🦀 🌽 🐳 🐻 🍒 🐶");
+// The same symbols, named.
+assert_eq!(
+    emojihash_labels(key, 11),
+    "peach scorpion coconut owl snail crab corn whale bear cherries dog",
+);
 
 // A bigger ASCII-art fingerprint; the label only annotates the header.
-println!("{}", randomart(key, "ED25519 256"));
+assert_eq!(
+    randomart(key, "ED25519 256"),
+    "\
++--[ED25519 256   ]+
+|E ..o.           |
+| o   .           |
+|      .          |
+|       .         |
+|        S        |
+|                 |
+|                 |
+|                 |
+|                 |
++----------------+",
+);
 ```
 
-A handful of emoji is enough for a human to spot a mismatch, while staying short
-enough to print in a CLI banner, a log line, or a chat message:
+Every Rust example in this file runs as a test, so the output it asserts is the real
+output.
+
+### Checking a fingerprint
+
+`EmojiHash` is the same fingerprint as a value. It parses what a person typed or read
+back, as emoji or as names, and checks it against the bytes it should describe:
 
 ```rust
-// Tune the length to the surface: a 6-emoji chip for a tight UI…
-assert_eq!(visual_hashing::emojihash(b"hello", 6).split(' ').count(), 6);
-// …or the full 11 for a key-verification prompt.
+use visual_hashing::{EmojiHash, ParseError, DEFAULT_LENGTH};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let key: &[u8] = b"\x00\x01\x02\x03";
+    let shown = EmojiHash::new(key, DEFAULT_LENGTH)?;
+
+    // Read back over the phone and typed in by the other party.
+    let heard: EmojiHash =
+        "Peach, scorpion, coconut, owl, snail, crab, corn, whale, bear, cherries, dog".parse()?;
+    assert_eq!(heard, shown);
+    assert!(heard.matches(key));
+    assert!(!heard.matches(b"some other key"));
+
+    // Emoji parse too, with or without separators.
+    let pasted: EmojiHash = "🍑🦂🥥🦉🐌🦀🌽🐳🐻🍒🐶".parse()?;
+    assert!(pasted.matches(key));
+
+    // Text that is not in the alphabet is an error that says where it is.
+    assert_eq!(
+        "peach walrus".parse::<EmojiHash>(),
+        Err(ParseError::UnknownSymbol { at: 6 }),
+    );
+    Ok(())
+}
 ```
+
+Parsing ignores letter case, repeated whitespace, commas and emoji variation
+selectors, and accepts a hyphenated name as two words (`tropical fish`). Emoji and
+names may not be mixed in one fingerprint.
+
+### Without heap allocation
+
+`EmojiHash` and `Randomart` are fixed-size values that implement `Display`, so they
+write straight into a formatter, a log macro or any `core::fmt::Write` sink:
+
+```rust
+use visual_hashing::{EmojiHash, LengthError, Randomart};
+
+fn main() -> Result<(), LengthError> {
+    let key: &[u8] = b"\x00\x01\x02\x03";
+    let hash = EmojiHash::new(key, 4)?;
+    assert_eq!(format!("{hash}"), "🍑 🦂 🥥 🦉");
+    assert_eq!(format!("{}", hash.labels()), "peach scorpion coconut owl");
+    assert_eq!(
+        format!("{}", hash.paired()),
+        "🍑 peach, 🦂 scorpion, 🥥 coconut, 🦉 owl",
+    );
+
+    let art = Randomart::new(key);
+    let labelled = format!("{}", art.labelled("ED25519 256"));
+    assert_eq!(labelled.lines().next(), Some("+--[ED25519 256   ]+"));
+    assert_eq!(format!("{art}").lines().count(), 11);
+    Ok(())
+}
+```
+
+### Choosing a length
+
+Each symbol carries six bits. A person compares a short fingerprint more reliably, and
+a long one is harder to forge, so choose the shortest length that covers the threat.
+
+| Symbols | Bits | Use |
+| --- | --- | --- |
+| 4 | 24 | Telling a few known items apart. Not a defence against a forger. |
+| 6 | 36 | A chip in a tight interface, against accidental mix-ups. |
+| 11 (`DEFAULT_LENGTH`) | 66 | A key-verification prompt. |
+| 43 | 258 | The whole of a 256-bit digest. |
+
+These are counts of distinct fingerprints. A person who compares only the first and
+last few symbols gets the strength of those symbols alone.
 
 ## Why
 
@@ -93,8 +185,16 @@ a server log, and in a mobile app, so a user can compare across all three.
 | `emoji_indices(data, length)` | the raw `0..64` symbol indices |
 | `randomart(data, label)` | a 17×9 drunken-bishop grid; `label` annotates the header (`""` for none) |
 
+The three emoji functions treat a `length` of zero as one.
+
+| Type | Purpose |
+| --- | --- |
+| `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, `matches(data)`, and `FromStr` for parsing |
+| `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
+| `LengthError`, `ParseError` | why a length or a text was refused |
+
 `EMOJI`, `LABELS`, and `ALPHABET_SIZE` expose the 64-entry alphabet directly, in case
-you want to render it yourself.
+you want to render it yourself. `DEFAULT_LENGTH` is the conventional 11 symbols.
 
 ## How it works
 
@@ -109,6 +209,23 @@ moves per input byte (two bits each), incrementing a visit counter on every squa
 lands on. Counts render through the OpenSSH character ramp `" .o+=*BOX@%&#/^"` (a leading
 space for unvisited cells); the start and end squares are marked `S` and `E`.
 
+The walk and the ramp are those of OpenSSH. Three things differ from `ssh-keygen -lv`,
+so the two outputs are not comparable:
+
+- **The input.** `ssh-keygen` walks a digest of the key. This crate walks the bytes it
+  is given. Four moves per byte fill a 17×9 grid quickly, so pass a digest of at most
+  32 bytes; a longer input stops being distinctive.
+- **The frame.** It is this crate's own and is not rectangular. A body row is 19
+  columns, the footer and the unlabelled header are 18, and a labelled header is 20.
+  The label is written as given, padded to 14 characters. It is not checked, escaped
+  or truncated: a longer label widens the header, and a label holding a newline breaks
+  the art. Pass a single line of at most 14 characters from a trusted source.
+
+- **A walk that ends where it began.** This crate marks that square `S`;
+  `ssh-keygen` marks it `E`.
+
+All three are part of the frozen output and stay as they are.
+
 ## Stability
 
 The 64-emoji alphabet and the randomart character ramp are a **wire contract**, and as
@@ -117,14 +234,18 @@ renders differently across versions is worse than useless. A change to either wo
 a new crate, not a new major version — anything already printed in a log, a CLI banner
 or a user's notes has to keep meaning what it meant.
 
-The API is frozen on the same terms. Vectors under `vectors/` pin both renderings
-byte-for-byte, and CI fails on any drift.
+The API is frozen on the same terms: an existing item keeps its signature and its
+output. New items and new, separately named renderings are additions and arrive in
+minor versions. Vectors under `vectors/` pin both renderings byte-for-byte, and CI
+fails on any drift.
 
 **No dependencies.** Not a short list — none. The crate carries its own one-shot
 BLAKE3 (`src/blake3.rs`), so there is no build script, no C compiler and nothing
 transitive to audit in a crate you are embedding next to key material. It is
 `#![forbid(unsafe_code)]`, `no_std` + `alloc`, does no I/O, and builds for
-`wasm32` and bare-metal targets unchanged.
+`wasm32` and bare-metal targets unchanged. `EmojiHash` and `Randomart` do not
+allocate; only the functions that return a `String` or a `Vec` do. The crate links
+`alloc` for those, so a `no_std` program provides a global allocator.
 
 That implementation is not taken on trust: the upstream
 [`blake3`](https://crates.io/crates/blake3) crate is kept as a *dev*-dependency
