@@ -14,8 +14,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use std::fmt::Write as _;
+
 use visual_hashing::{
-    emoji_indices, emojihash, emojihash_labels, randomart, EmojiHash, ParseError, Randomart,
+    emoji_indices, emojihash, emojihash_labels, randomart, EmojiHash, Glyph, Mosaic, ParseError,
+    Randomart,
 };
 
 fn vectors_dir(kind: &str) -> PathBuf {
@@ -298,6 +301,146 @@ fn randomart_vectors() {
         "expected randomart vectors, found {}",
         paths.len()
     );
+}
+
+fn symbols_of(hex: &str) -> [u8; 16] {
+    unhex(hex).try_into().expect("16 symbol bytes")
+}
+
+/// WIRE LAW: a digest maps to the frozen symbols, and the symbols to the
+/// frozen SVG. The all-zero and all-one digests and three single-bit changes
+/// of one digest are in the corpus.
+#[test]
+fn mosaic_vectors() {
+    let paths = vector_files("mosaic");
+    let mut seen = std::collections::BTreeSet::new();
+    for path in &paths {
+        let v = read_vector(path, &["data", "svg", "symbols"]);
+        let digest: [u8; 32] = unhex(v["data"].str()).try_into().expect("32 digest bytes");
+        let mosaic = Mosaic::from_digest(&digest);
+        assert_eq!(
+            mosaic.symbols(),
+            &symbols_of(v["symbols"].str()),
+            "{path:?}"
+        );
+        assert_eq!(mosaic.svg().to_string(), v["svg"].str(), "{path:?}");
+        assert!(seen.insert(*mosaic.symbols()), "{path:?} repeats a mosaic");
+    }
+    assert!(
+        paths.len() >= 6,
+        "expected mosaic vectors, found {}",
+        paths.len()
+    );
+}
+
+/// WIRE LAW: supplied symbols map to the frozen SVG without hashing, with and
+/// without a description, and the description is escaped.
+#[test]
+fn mosaic_symbol_vectors() {
+    let paths = vector_files("mosaic-symbols");
+    for path in &paths {
+        let v = read_vector(path, &["description", "svg", "symbols"]);
+        let mosaic = Mosaic::from_symbols(symbols_of(v["symbols"].str()));
+        let svg = match v["description"].str() {
+            "" => mosaic.svg().to_string(),
+            description => mosaic.svg().described(description).to_string(),
+        };
+        assert_eq!(svg, v["svg"].str(), "{path:?}");
+    }
+    assert!(
+        paths.len() >= 6,
+        "expected symbol vectors, found {}",
+        paths.len()
+    );
+}
+
+/// The part of the SVG that draws shapes: the `d` attribute of its one path.
+fn drawn(svg: &str) -> &str {
+    // The description precedes the path, so the last match is the path.
+    let start = svg.rfind(" d=\"").expect("the path data") + 4;
+    &svg[start..start + svg[start..].find('"').expect("the end of the path data")]
+}
+
+/// INVARIANT: each of the 128 symbol bits changes exactly one cell's glyph
+/// and the drawn shapes, and a description changes no drawn shape.
+#[test]
+fn every_mosaic_bit_is_drawn() {
+    let base = Mosaic::from_symbols([0x1b; 16]);
+    let base_svg = base.svg().to_string();
+    for bit in 0..128 {
+        let mut symbols = *base.symbols();
+        symbols[bit / 8] ^= 0x80 >> (bit % 8);
+        let changed = Mosaic::from_symbols(symbols);
+
+        let cell = bit / 2;
+        for index in 0..64 {
+            let (row, column) = (index / 8, index % 8);
+            assert_eq!(
+                changed.glyph(row, column) != base.glyph(row, column),
+                index == cell,
+                "bit {bit}, cell {index}"
+            );
+        }
+        assert_ne!(
+            drawn(&changed.svg().to_string()),
+            drawn(&base_svg),
+            "bit {bit}"
+        );
+    }
+
+    let described = base
+        .svg()
+        .described("</desc><path d=\"M0 0h96v96h-96z\"/>")
+        .to_string();
+    assert_eq!(drawn(&described), drawn(&base_svg));
+    assert_eq!(described.matches("<path").count(), 1);
+
+    let glyphs = [Glyph::Empty, Glyph::Solid, Glyph::LeftHalf, Glyph::TopHalf];
+    for (column, glyph) in glyphs.into_iter().enumerate() {
+        assert_eq!(base.glyph(0, column), Some(glyph));
+        assert_eq!(usize::from(glyph.symbol()), column);
+    }
+}
+
+/// A sink that accepts a fixed number of bytes and then refuses.
+struct Limited {
+    text: String,
+    room: usize,
+}
+
+impl std::fmt::Write for Limited {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        if s.len() > self.room {
+            return Err(std::fmt::Error);
+        }
+        self.room -= s.len();
+        self.text.push_str(s);
+        Ok(())
+    }
+}
+
+/// FAILURE PATH: a caller's sink that runs out of room ends the rendering
+/// with an error and holds a prefix of the document; a large enough sink
+/// holds the whole document.
+#[test]
+fn mosaic_svg_reports_a_full_sink() {
+    let mosaic = Mosaic::from_symbols([0x55; 16]);
+    let whole = mosaic.svg().to_string();
+
+    let mut exact = Limited {
+        text: String::new(),
+        room: whole.len(),
+    };
+    write!(exact, "{}", mosaic.svg()).expect("a sink with room for the document");
+    assert_eq!(exact.text, whole);
+
+    let mut short = Limited {
+        text: String::new(),
+        room: whole.len() - 1,
+    };
+    assert!(write!(short, "{}", mosaic.svg()).is_err());
+    assert!(whole.starts_with(&short.text));
+    assert!(short.text.len() < whole.len());
 }
 
 /// BEHAVIOR: a fingerprint as a person writes or speaks it parses to the same

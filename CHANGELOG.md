@@ -10,6 +10,12 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- `Mosaic`, a monochrome shape-mosaic fingerprint. It draws a 32-byte digest as
+  an 8 by 8 grid of two-bit glyphs under its own hash domain, and writes
+  deterministic SVG that uses no font, colour or outside resource. `Glyph` and
+  `MosaicSvg` accompany it, and vectors under `vectors/mosaic` and
+  `vectors/mosaic-symbols` pin it.
+
 - `EmojiHash`, an emoji fingerprint of 1 to 64 symbols as a fixed-size value. It
   is built and written without heap allocation, implements `Display`, and gives
   the name form with `labels()` and emoji-and-name pairs with `paired()`.

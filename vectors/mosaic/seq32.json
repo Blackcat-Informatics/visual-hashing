@@ -1,0 +1,5 @@
+{
+  "data": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 96\" role=\"img\" shape-rendering=\"crispEdges\"><title>Mosaic fingerprint</title><rect width=\"96\" height=\"96\" fill=\"white\"/><path fill=\"black\" d=\"M6 6h30v6h-30zM16 16h4v8h-4zM24 16h8v8h-8zM32 16h4v8h-4zM40 16h4v8h-4zM56 16h4v8h-4zM72 16h4v8h-4zM16 24h8v8h-8zM32 24h8v4h-8zM40 24h8v8h-8zM48 24h8v4h-8zM56 24h4v8h-4zM64 24h8v4h-8zM72 24h8v8h-8zM16 32h8v8h-8zM24 32h8v8h-8zM32 32h4v8h-4zM40 32h8v8h-8zM48 32h8v4h-8zM56 32h8v8h-8zM64 32h8v4h-8zM72 32h4v8h-4zM16 40h8v4h-8zM24 40h8v4h-8zM32 40h8v8h-8zM40 40h4v8h-4zM48 40h8v8h-8zM72 40h8v8h-8zM16 48h8v4h-8zM24 48h8v4h-8zM32 48h8v4h-8zM48 48h8v4h-8zM56 48h4v8h-4zM64 48h8v8h-8zM24 56h8v8h-8zM32 56h4v8h-4zM40 56h4v8h-4zM48 56h8v8h-8zM56 56h8v8h-8zM72 56h8v4h-8zM24 64h4v8h-4zM32 64h4v8h-4zM40 64h8v8h-8zM48 64h4v8h-4zM64 64h8v4h-8zM72 64h8v4h-8zM16 72h8v8h-8zM48 72h8v8h-8zM56 72h8v4h-8zM64 72h4v8h-4zM72 72h8v4h-8z\"/></svg>",
+  "symbols": "9a224ded59def641fce41a53298f407b"
+}

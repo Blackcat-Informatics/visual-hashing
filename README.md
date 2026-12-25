@@ -20,7 +20,12 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
 - **randomart** — a "Drunken Bishop" ASCII-art grid, drawn with the walk and the
   character ramp of `ssh-keygen -lv`.
 
-Both are pure, deterministic, byte-for-byte stable functions of the input. An emoji
+For a surface that shows pictures there is a third rendering:
+
+- **mosaic** — a 32-byte digest drawn as an 8×8 grid of black and white shapes in
+  SVG. It needs no font and no colour, so it looks the same on every platform.
+
+All three are pure, deterministic, byte-for-byte stable functions of the input. An emoji
 fingerprint that a person typed or read back can be parsed and compared with the
 fingerprint of the bytes it should describe.
 
@@ -157,6 +162,44 @@ fn main() -> Result<(), LengthError> {
 }
 ```
 
+### Mosaic
+
+`Mosaic` draws a 32-byte digest as a picture. Pass the digest bytes themselves: a
+caller that holds an identity as words, a prefix or hexadecimal text resolves it to
+the bytes first, because another spelling draws an unrelated picture.
+
+```rust
+use visual_hashing::{Glyph, Mosaic};
+
+let digest = [0u8; 32];
+let mosaic = Mosaic::from_digest(&digest);
+
+// The picture as SVG text, with the exact identity attached as its description.
+let svg = mosaic.svg().described("blake3:0000…0000").to_string();
+assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 96\""));
+assert!(svg.contains("<desc>blake3:0000…0000</desc>"));
+
+// A caller with its own BLAKE3 derives the 16 symbol bytes and draws those.
+assert_eq!(Mosaic::from_symbols(*mosaic.symbols()), mosaic);
+
+// Each cell is one of four glyphs.
+assert!(matches!(
+    mosaic.glyph(0, 0),
+    Some(Glyph::Empty | Glyph::Solid | Glyph::LeftHalf | Glyph::TopHalf)
+));
+```
+
+The SVG sets no size; the page that embeds it does. Show it at 80 pixels square or
+larger. On a comparison sheet of unrelated digests and of digests that differ in one
+bit, the half-cell glyphs are distinguishable at 80 and at 120 pixels on light and on
+dark pages; at 64 and at 48 pixels the cells merge. `python/scripts/mosaic_sheet.py`
+writes that sheet.
+
+A mosaic is an aid to comparison. There are 2^128 distinct pictures, which counts
+exact renderings and is not a measure of how reliably a person tells two apart. The
+sheet gives no evidence that a mosaic is easier to compare than the emoji. A match by
+eye does not prove that two identities are equal: compare the full digests.
+
 ### Choosing a length
 
 Each symbol carries six bits. A person compares a short fingerprint more reliably, and
@@ -197,6 +240,9 @@ The three emoji functions treat a `length` of zero as one.
 | `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, equality, and `FromStr` for parsing |
 | `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
 | `LengthError`, `ParseError` | why a length or a text was refused |
+| `Mosaic` | a 32-byte digest as an 8×8 grid of two-bit glyphs: `from_digest`, `from_symbols`, `symbols()`, `glyph(row, column)`, `svg()` |
+| `MosaicSvg` | the SVG text of a mosaic: `Display`, `described(text)` |
+| `Glyph` | the four cell glyphs: `Empty`, `Solid`, `LeftHalf`, `TopHalf` |
 
 `EMOJI`, `LABELS`, and `ALPHABET_SIZE` expose the 64-entry alphabet directly, in case
 you want to render it yourself. `DEFAULT_LENGTH` is the conventional 11 symbols.
@@ -231,6 +277,27 @@ so the two outputs are not comparable:
 
 All three are part of the frozen output and stay as they are.
 
+**mosaic.** The symbols are the first 16 bytes of the BLAKE3 extendable output of
+the domain `visual-hashing/mosaic/1` and a zero byte, followed by the 32 digest
+bytes. The domain separates the scheme from emojihash. Those 128 bits are 64 two-bit
+symbols, most-significant bits first, placed row by row from the top left of an 8×8
+grid. Nothing is mirrored and no bit is dropped. Symbol 0 is a white cell, 1 a black
+cell, 2 a cell whose left half is black and 3 a cell whose top half is black.
+
+The picture is 96 units square. Each cell is 8 units, and the grid starts 16 units
+from the top and left edges. A black bar 30 units long and 6 high sits 6 units from
+the top and left edges, outside the grid. It carries no digest bit and marks the
+orientation: a rotated or mirrored picture shows the bar in another place. The
+background is an explicit white square, so the picture keeps its quiet zone on a dark
+page. The SVG uses no font, stylesheet, script or other resource.
+
+All black shapes are one path. For a grid of 64 black cells the path is 896 bytes,
+and the same cells as one `rect` element each are 2688 bytes; a whole document is
+between 221 and 1117 bytes. Deriving the symbols takes about as long as an 11-symbol
+emojihash, and writing the SVG from held symbols allocates nothing and takes a few
+times as long as writing randomart. The measurement is
+`cargo run --release --locked --manifest-path measure/Cargo.toml`.
+
 ## Stability
 
 The 64-emoji alphabet and the randomart character ramp are a **wire contract**, and as
@@ -241,7 +308,7 @@ or a user's notes has to keep meaning what it meant.
 
 The API is frozen on the same terms: an existing item keeps its signature and its
 output. New items and new, separately named renderings are additions and arrive in
-minor versions. Vectors under `vectors/` pin both renderings byte-for-byte, and CI
+minor versions. Vectors under `vectors/` pin every rendering byte-for-byte, and CI
 fails on any drift.
 
 **No dependencies.** Not a short list — none. The crate carries its own one-shot

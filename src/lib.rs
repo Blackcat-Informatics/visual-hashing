@@ -4,13 +4,16 @@
 //! Human-friendly **visual fingerprints** for keys, checksums, and any byte
 //! string you need a human to compare out-of-band.
 //!
-//! Two complementary renderings, both pure functions of the input bytes:
+//! Two text renderings, both pure functions of the input bytes:
 //!
 //! - [`emojihash`] / [`emojihash_labels`] — a BLAKE3-XOF digest sliced into
 //!   6-bit symbols indexing a fixed, nameable 64-emoji alphabet. Short, glanceable,
 //!   and speakable ("peach scorpion coconut …").
 //! - [`randomart`] — a "Drunken Bishop" ASCII-art grid, using the walk and the
 //!   character ramp of `ssh-keygen -lv`.
+//!
+//! A third, [`Mosaic`], draws a 32-byte digest as an 8 by 8 grid of black and
+//! white shapes in SVG, for surfaces that show pictures.
 //!
 //! ```
 //! use visual_hashing::{emojihash, emojihash_labels, randomart};
@@ -52,12 +55,14 @@ extern crate std;
 
 mod blake3;
 mod emojihash;
+mod mosaic;
 mod randomart;
 
 pub use emojihash::{
     emoji_indices, emojihash, emojihash_labels, EmojiHash, EmojiLabels, EmojiPairs, LengthError,
     ParseError, ALPHABET_SIZE, DEFAULT_LENGTH, EMOJI, LABELS,
 };
+pub use mosaic::{Glyph, Mosaic, MosaicSvg};
 pub use randomart::{randomart, LabelledRandomart, Randomart};
 
 /// Runs the README's examples as doctests.
