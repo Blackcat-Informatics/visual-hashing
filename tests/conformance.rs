@@ -262,14 +262,13 @@ fn emojihash_vectors() {
         );
 
         // The typed value writes the frozen text, and both written forms
-        // parse back to a value that matches the vector's data.
+        // parse back to that value.
         let hash = EmojiHash::new(&data, length).expect("vector lengths are in range");
         assert_eq!(hash.to_string(), v["emoji"].str(), "{path:?}");
         assert_eq!(hash.labels().to_string(), v["labels"].str(), "{path:?}");
         for form in ["emoji", "labels"] {
             let parsed: EmojiHash = v[form].str().parse().expect("a frozen fingerprint parses");
             assert_eq!(parsed, hash, "{path:?} {form}");
-            assert!(parsed.matches(&data), "{path:?} {form}");
         }
     }
     assert!(
@@ -302,7 +301,8 @@ fn randomart_vectors() {
 }
 
 /// BEHAVIOR: a fingerprint as a person writes or speaks it parses to the same
-/// value as the canonical text, and a different key does not match it.
+/// value as the canonical text, and it equals neither the fingerprint of a
+/// different key nor a shorter fingerprint of the same key.
 #[test]
 fn a_fingerprint_read_back_by_a_person_is_checked() {
     let key = b"\x00\x01\x02\x03";
@@ -320,8 +320,12 @@ fn a_fingerprint_read_back_by_a_person_is_checked() {
     ] {
         assert_eq!(written.parse(), Ok(shown), "{written:?}");
     }
-    assert!(shown.matches(key));
-    assert!(!shown.matches(b"\x00\x01\x02\x04"));
+    assert_ne!(Ok(shown), EmojiHash::new(b"\x00\x01\x02\x04", 6));
+
+    // A correct prefix is a shorter fingerprint and is not equal to the full one.
+    let prefix: EmojiHash = "peach scorpion".parse().expect("a valid prefix parses");
+    assert_eq!(prefix.indices(), &shown.indices()[..2]);
+    assert_ne!(prefix, shown);
 
     // A hyphenated name is accepted as two spoken words.
     let spoken: EmojiHash = "tropical fish lady beetle"

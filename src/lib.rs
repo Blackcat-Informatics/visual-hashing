@@ -24,14 +24,14 @@
 //! [`EmojiHash`] and [`Randomart`] are the same renderings as fixed-size values
 //! that implement [`Display`](core::fmt::Display), for use without heap
 //! allocation. [`EmojiHash`] also parses a fingerprint that a person typed or
-//! read back, and checks it against the bytes it should describe:
+//! read back, to compare with the fingerprint of the bytes it should describe:
 //!
 //! ```
 //! use visual_hashing::EmojiHash;
 //!
 //! let heard: EmojiHash = "peach scorpion coconut owl snail crab".parse()?;
-//! assert!(heard.matches(b"\x00\x01\x02\x03"));
-//! # Ok::<(), visual_hashing::ParseError>(())
+//! assert_eq!(heard, EmojiHash::new(b"\x00\x01\x02\x03", 6)?);
+//! # Ok::<(), Box<dyn core::error::Error>>(())
 //! ```
 //!
 //! Both renderings are byte-for-byte deterministic and gated by a frozen

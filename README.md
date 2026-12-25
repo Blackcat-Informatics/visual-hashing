@@ -21,8 +21,8 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
   character ramp of `ssh-keygen -lv`.
 
 Both are pure, deterministic, byte-for-byte stable functions of the input. An emoji
-fingerprint that a person typed or read back can be parsed and checked against the
-bytes it should describe.
+fingerprint that a person typed or read back can be parsed and compared with the
+fingerprint of the bytes it should describe.
 
 ## What it looks like
 
@@ -93,7 +93,8 @@ output.
 ### Checking a fingerprint
 
 `EmojiHash` is the same fingerprint as a value. It parses what a person typed or read
-back, as emoji or as names, and checks it against the bytes it should describe:
+back, as emoji or as names. Compare the result with the fingerprint computed at the
+length your check requires:
 
 ```rust
 use visual_hashing::{EmojiHash, ParseError, DEFAULT_LENGTH};
@@ -106,12 +107,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let heard: EmojiHash =
         "Peach, scorpion, coconut, owl, snail, crab, corn, whale, bear, cherries, dog".parse()?;
     assert_eq!(heard, shown);
-    assert!(heard.matches(key));
-    assert!(!heard.matches(b"some other key"));
+    assert_ne!(heard, EmojiHash::new(b"some other key", DEFAULT_LENGTH)?);
 
     // Emoji parse too, with or without separators.
     let pasted: EmojiHash = "🍑🦂🥥🦉🐌🦀🌽🐳🐻🍒🐶".parse()?;
-    assert!(pasted.matches(key));
+    assert_eq!(pasted, shown);
+
+    // Equality covers the length: a correct but shorter fingerprint checks
+    // fewer bits and is refused.
+    let short: EmojiHash = "peach scorpion".parse()?;
+    assert_ne!(short, shown);
 
     // Text that is not in the alphabet is an error that says where it is.
     assert_eq!(
@@ -189,7 +194,7 @@ The three emoji functions treat a `length` of zero as one.
 
 | Type | Purpose |
 | --- | --- |
-| `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, `matches(data)`, and `FromStr` for parsing |
+| `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, equality, and `FromStr` for parsing |
 | `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
 | `LengthError`, `ParseError` | why a length or a text was refused |
 

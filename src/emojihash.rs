@@ -203,11 +203,15 @@ pub fn emojihash_labels(data: &[u8], length: usize) -> String {
 /// An emoji fingerprint of 1 to [`EmojiHash::MAX_LENGTH`] symbols.
 ///
 /// The value is fixed-size and is built, compared and written without heap
-/// allocation. Its [`Display`](fmt::Display) form is the text of [`emojihash`];
+/// allocation. Two values are equal when they have the same symbols and the
+/// same length; the comparison is not constant-time, as a fingerprint is not a
+/// secret. Its [`Display`](fmt::Display) form is the text of [`emojihash`];
 /// [`labels`](Self::labels) and [`paired`](Self::paired) give the other forms.
 ///
-/// Parse a fingerprint that a person typed or read back with
-/// [`str::parse`], then check it with [`matches`](Self::matches):
+/// To check a fingerprint that a person typed or read back, parse it with
+/// [`str::parse`] and compare it with the fingerprint computed at the length
+/// the check requires. Equality covers the length, so a shorter fingerprint
+/// that is a correct prefix is not accepted:
 ///
 /// ```
 /// use visual_hashing::{EmojiHash, DEFAULT_LENGTH};
@@ -219,8 +223,12 @@ pub fn emojihash_labels(data: &[u8], length: usize) -> String {
 ///
 /// let heard: EmojiHash =
 ///     "Peach, scorpion, coconut, owl, snail, crab, corn, whale, bear, cherries, dog".parse()?;
-/// assert!(heard.matches(key));
-/// assert!(!heard.matches(b"another key"));
+/// assert_eq!(heard, shown);
+/// assert_ne!(heard, EmojiHash::new(b"another key", DEFAULT_LENGTH)?);
+///
+/// // A correct but shorter fingerprint checks fewer bits and is not equal.
+/// let short: EmojiHash = "peach scorpion".parse()?;
+/// assert_ne!(short, shown);
 /// # Ok::<(), Box<dyn core::error::Error>>(())
 /// ```
 ///
@@ -232,8 +240,8 @@ pub fn emojihash_labels(data: &[u8], length: usize) -> String {
 /// name may be written as two words, such as `tropical fish`. Emoji and names
 /// may not be mixed, so the [`paired`](Self::paired) form does not parse.
 ///
-/// A name that is in [`LABELS`] but is the wrong one parses; only
-/// [`matches`](Self::matches) detects it.
+/// A name that is in [`LABELS`] but is the wrong one parses; only the
+/// comparison detects it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EmojiHash {
     /// Symbols in `0..64`; entries at and after `len` are zero.
@@ -301,14 +309,6 @@ impl EmojiHash {
     #[must_use]
     pub fn paired(&self) -> EmojiPairs<'_> {
         EmojiPairs(self)
-    }
-
-    /// Report whether this is the fingerprint of `data` at this length.
-    ///
-    /// The comparison is not constant-time; a fingerprint is not a secret.
-    #[must_use]
-    pub fn matches(&self, data: &[u8]) -> bool {
-        Self::new(data, self.len).is_ok_and(|expected| expected == *self)
     }
 
     /// Append one symbol, failing when the value is full.

@@ -14,8 +14,8 @@ All notable changes to `visual-hashing` are recorded here.
   is built and written without heap allocation, implements `Display`, and gives
   the name form with `labels()` and emoji-and-name pairs with `paired()`.
 - Checking. `EmojiHash` implements `FromStr` for a fingerprint written as emoji
-  or as names, and `matches(data)` reports whether it is the fingerprint of
-  `data`. Parsing ignores letter case, commas, repeated whitespace and emoji
+  or as names, to compare with the fingerprint computed from the bytes it
+  should describe. Equality covers the length. Parsing ignores letter case, commas, repeated whitespace and emoji
   variation selectors, and accepts a hyphenated name as two words. A refusal is
   a `ParseError` that gives the reason.
 - `Randomart`, the drunken-bishop grid as a fixed-size value with `Display`,
