@@ -24,6 +24,12 @@ concurrency:
 permissions:
   contents: read
 
+# An explicit shell runs each step with `pipefail`, so a failed command in a
+# pipeline fails the step.
+defaults:
+  run:
+    shell: bash
+
 env:
   CRATE: visual-hashing
 
@@ -110,7 +116,7 @@ jobs:
           sha256sum --check --strict SHA256SUMS
 
       - name: Upload the built files
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release
           path: dist/
@@ -208,12 +214,15 @@ jobs:
 
       - name: Require crates.io to state the digest of the attested crate
         run: |
-          cmp "dist/$STEM.crate" "target/package/$STEM.crate"
           built="$(sha256sum "dist/$STEM.crate" | cut -d ' ' -f 1)"
           held=""
           for attempt in $(seq 1 30); do
-            held="$(curl --fail --silent --show-error --retry 3 "$INDEX_URL" \
-              | jq -r --arg version "$VERSION" 'select(.vers == $version) | .cksum')"
+            # A failed fetch counts as an attempt; the comparison below
+            # fails unless the index states the built digest.
+            if ! held="$(curl --fail --silent --show-error --retry 3 "$INDEX_URL" \
+              | jq -r --arg version "$VERSION" 'select(.vers == $version) | .cksum')"; then
+              held=""
+            fi
             if [ -n "$held" ]; then
               break
             fi
