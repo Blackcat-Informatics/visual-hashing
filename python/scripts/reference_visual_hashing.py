@@ -180,7 +180,12 @@ def _xml_text(text: str) -> str:
             out.append("&#13;")
         elif ch in "\t\n":
             out.append(ch)
-        elif code < 0x20 or 0x7F <= code <= 0x9F or code in (0xFFFE, 0xFFFF):
+        elif (
+            code < 0x20
+            or 0x7F <= code <= 0x9F
+            or 0xD800 <= code <= 0xDFFF  # a lone surrogate, which Rust text cannot hold
+            or code in (0xFFFE, 0xFFFF)
+        ):
             out.append("\ufffd")
         else:
             out.append(ch)

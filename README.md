@@ -324,11 +324,11 @@ On a loaded development host, three runs gave these means:
 | Derive the value | 186 to 230 ns | 219 to 406 ns | 336 to 408 ns |
 | Write the text from a held value | 1209 to 1691 ns | 75 to 95 ns | 491 to 586 ns |
 
-The mosaic module uses only `core`: deriving the symbols and writing the SVG to a
-sink call no allocator, and the measurement writes the SVG into a buffer on the stack
-to show it. Writing into a `String` allocates as the `String` grows. The crate forbids
-`unsafe` code, which a counting allocator needs, so the measurement states this by
-construction and does not count.
+The mosaic module uses only `core`: deriving the symbols and writing the SVG call no
+allocator. The only allocations are those of the sink. The measurement counts the
+growths of a `String` sink: writing the SVG into an empty `String` grows it 4 times,
+and into a `String` with room, or into a buffer on the stack, 0 times. Writing the
+emoji text into an empty `String` grows it 4 times and the randomart text 5 times.
 
 ## Stability
 

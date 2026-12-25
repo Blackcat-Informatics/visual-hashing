@@ -16,6 +16,25 @@ use visual_hashing::{emojihash, randomart, EmojiHash, Mosaic, Randomart, DEFAULT
 
 const ROUNDS: u32 = 200_000;
 
+/// A `String` that counts how often it grows. Each growth is one call to the
+/// allocator, so the count is the number of allocations a write causes.
+#[derive(Default)]
+struct CountingString {
+    text: String,
+    growths: usize,
+}
+
+impl std::fmt::Write for CountingString {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        let before = self.text.capacity();
+        self.text.push_str(text);
+        if self.text.capacity() != before {
+            self.growths += 1;
+        }
+        Ok(())
+    }
+}
+
 /// A fixed buffer that accepts text until it is full.
 struct StackSink {
     bytes: [u8; 2048],
@@ -98,6 +117,35 @@ fn main() {
     time("randomart", || {
         black_box(randomart(black_box(&digest), ""));
     });
+
+    println!("-- allocations while writing into an empty String");
+    let mut svg = CountingString::default();
+    write!(svg, "{}", mosaic.svg()).expect("a String accepts text");
+    let mut emoji = CountingString::default();
+    write!(emoji, "{hash}").expect("a String accepts text");
+    let mut text = CountingString::default();
+    write!(text, "{art}").expect("a String accepts text");
+    println!(
+        "Mosaic svg                                   {:>7}",
+        svg.growths
+    );
+    println!(
+        "EmojiHash emoji                              {:>7}",
+        emoji.growths
+    );
+    println!(
+        "Randomart text                               {:>7}",
+        text.growths
+    );
+    let mut roomy = CountingString {
+        text: String::with_capacity(2048),
+        growths: 0,
+    };
+    write!(roomy, "{}", mosaic.svg()).expect("a String accepts text");
+    println!(
+        "Mosaic svg into a String with room           {:>7}",
+        roomy.growths
+    );
 
     println!("-- output size in bytes");
     let empty = Mosaic::from_symbols([0x00; 16]).svg().to_string().len();
