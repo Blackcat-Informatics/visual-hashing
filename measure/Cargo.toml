@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
+# SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
+
+# A measurement, not a test: no gate builds it. Run it by name:
+#
+#     cargo run --release --locked --manifest-path measure/Cargo.toml
+[package]
+name = "visual-hashing-measure"
+description = "Times the renderings of visual-hashing and reports their output sizes"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.101.0"
+license = "MIT OR Apache-2.0 OR MulanPSL-2.0"
+publish = false
+
+[dependencies]
+visual-hashing = { path = ".." }
+
+# Keeps this crate out of any workspace above it.
+[workspace]

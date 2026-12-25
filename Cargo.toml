@@ -27,6 +27,8 @@ include = [
     "tests/**",
     "vectors/emojihash/*.json",
     "vectors/randomart/*.json",
+    "vectors/mosaic/*.json",
+    "vectors/mosaic-symbols/*.json",
 ]
 
 [dev-dependencies]

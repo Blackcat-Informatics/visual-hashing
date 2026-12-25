@@ -9,6 +9,7 @@ SPDX-PackageDownloadLocation = "https://github.com/Blackcat-Informatics/visual-h
 [[annotations]]
 path = [
   "Cargo.lock",
+  "measure/Cargo.lock",
   "CITATION.cff",
   ".gitignore",
 ]

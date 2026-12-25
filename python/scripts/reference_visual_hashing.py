@@ -144,3 +144,73 @@ def randomart(data: bytes, label: str = "") -> str:
         lines.append("".join(line_chars))
     lines.append("+----------------+")
     return "\n".join(lines)
+
+
+_MOSAIC_DOMAIN: Final[bytes] = b"visual-hashing/mosaic/1\x00"
+_MOSAIC_SIDE: Final[int] = 8
+_MOSAIC_CELL: Final[int] = 8
+_MOSAIC_ORIGIN: Final[int] = 16
+# (width, height) of the black rectangle of each two-bit symbol; 0 draws nothing.
+_MOSAIC_GLYPHS: Final[tuple[tuple[int, int] | None, ...]] = (
+    None,
+    (_MOSAIC_CELL, _MOSAIC_CELL),
+    (_MOSAIC_CELL // 2, _MOSAIC_CELL),
+    (_MOSAIC_CELL, _MOSAIC_CELL // 2),
+)
+
+
+def mosaic_symbols(digest: bytes) -> bytes:
+    """The 16 packed symbol bytes of a 32-byte digest."""
+    if len(digest) != 32:
+        raise ValueError("a mosaic is derived from exactly 32 digest bytes")
+    return blake3(_MOSAIC_DOMAIN + digest).digest(length=16)
+
+
+def _xml_text(text: str) -> str:
+    out = []
+    for ch in text:
+        code = ord(ch)
+        if ch == "&":
+            out.append("&amp;")
+        elif ch == "<":
+            out.append("&lt;")
+        elif ch == ">":
+            out.append("&gt;")
+        elif ch == "\r":
+            out.append("&#13;")
+        elif ch in "\t\n":
+            out.append(ch)
+        elif (
+            code < 0x20
+            or 0x7F <= code <= 0x9F
+            or 0xD800 <= code <= 0xDFFF  # a lone surrogate, which Rust text cannot hold
+            or code in (0xFFFE, 0xFFFF)
+        ):
+            out.append("\ufffd")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def mosaic_svg(symbols: bytes, description: str | None = None) -> str:
+    """The SVG text of 16 packed symbol bytes."""
+    if len(symbols) != 16:
+        raise ValueError("a mosaic holds exactly 16 symbol bytes")
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" '
+        'shape-rendering="crispEdges"><title>Mosaic fingerprint</title>'
+    ]
+    if description is not None:
+        parts.append(f"<desc>{_xml_text(description)}</desc>")
+    parts.append('<rect width="96" height="96" fill="white"/><path fill="black" d="M6 6h30v6h-30z')
+    for index in range(_MOSAIC_SIDE * _MOSAIC_SIDE):
+        symbol = (symbols[index // 4] >> (6 - 2 * (index % 4))) & 0x3
+        glyph = _MOSAIC_GLYPHS[symbol]
+        if glyph is None:
+            continue
+        width, height = glyph
+        x = _MOSAIC_ORIGIN + _MOSAIC_CELL * (index % _MOSAIC_SIDE)
+        y = _MOSAIC_ORIGIN + _MOSAIC_CELL * (index // _MOSAIC_SIDE)
+        parts.append(f"M{x} {y}h{width}v{height}h-{width}z")
+    parts.append('"/></svg>')
+    return "".join(parts)

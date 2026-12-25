@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 need a person to compare out-of-band — the *"is this the right key?"* glance.
 
 Comparing 64 hex characters by eye is error-prone and nobody actually does it.
-`visual-hashing` renders the same bytes two ways a human can *actually* check:
+`visual-hashing` renders the same bytes in ways a human can *actually* check:
 
 - **emojihash** — a BLAKE3-XOF digest sliced into 6-bit symbols indexing a fixed,
   nameable 64-emoji alphabet. Short, glanceable, and *speakable* (`pig duck monkey …`),
@@ -20,7 +20,12 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
 - **randomart** — a "Drunken Bishop" ASCII-art grid, drawn with the walk and the
   character ramp of `ssh-keygen -lv`.
 
-Both are pure, deterministic, byte-for-byte stable functions of the input. An emoji
+For a surface that shows pictures there is a third rendering:
+
+- **mosaic** — a 32-byte digest drawn as an 8×8 grid of black and white shapes in
+  SVG. It needs no font and no colour, so it does not depend on the platform.
+
+All three are pure, deterministic, byte-for-byte stable functions of the input. An emoji
 fingerprint that a person typed or read back can be parsed and compared with the
 fingerprint of the bytes it should describe.
 
@@ -157,6 +162,65 @@ fn main() -> Result<(), LengthError> {
 }
 ```
 
+### Mosaic
+
+`Mosaic` draws a 32-byte digest as a picture. Pass the digest bytes themselves: a
+caller that holds an identity as words, a prefix or hexadecimal text resolves it to
+the bytes first, because another spelling draws an unrelated picture.
+
+```rust
+use visual_hashing::{Glyph, Mosaic};
+
+let digest = [0u8; 32];
+let mosaic = Mosaic::from_digest(&digest);
+
+// The picture as SVG text, with the exact identity attached as its description.
+let identity = "0".repeat(64);
+let svg = mosaic.svg().described(&identity).to_string();
+assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 96\""));
+assert!(svg.contains(&format!("<desc>{identity}</desc>")));
+
+// A caller with its own BLAKE3 derives the 16 symbol bytes and draws those.
+assert_eq!(Mosaic::from_symbols(*mosaic.symbols()), mosaic);
+
+// Each cell is one of four glyphs.
+assert!(matches!(
+    mosaic.glyph(0, 0),
+    Some(Glyph::Empty | Glyph::Solid | Glyph::LeftHalf | Glyph::TopHalf)
+));
+```
+
+The SVG sets no size; the page that embeds it does. Show it at 80 pixels square or
+larger, and prefer a multiple of 24 pixels such as 96 or 120, where every half cell
+has the same whole number of pixels. A half cell is 4 of the picture's 96 units: 2
+pixels at 48, under 3 at 64, between 3 and 4 at 80, and 5 at 120.
+
+Embed the SVG as an image (an `img` element or a data URL) where the page's
+stylesheet must not reach it. Inline in a page, a rule such as
+`svg path { fill: currentColor }` recolours the shapes.
+
+`python/scripts/mosaic_sheet.py` writes a comparison sheet: six pairs of unrelated
+digests and six pairs that differ in one bit, at 48, 64, 80 and 120 pixels, on a light
+and on a dark page. The picture is black and white, so a grayscale display shows it
+unchanged. The sheet was read as screenshots from Chromium at one device pixel per
+CSS pixel:
+
+- Every pair differs visibly at every size, on both pages. A pair that differs in
+  one bit looks as different as an unrelated pair.
+- At 120 pixels each cell and half cell can be picked out. At 80 pixels half cells
+  are still told from whole cells. At 64 and at 48 pixels a half cell is too small to
+  tell from its neighbours, and only the overall pattern can be compared.
+- On the dark page each picture keeps its white ground, quiet zone and orientation
+  bar.
+- Beside each pair, six emoji of the same digests are at least as easy to compare.
+
+These are readings of a rendering, not a study of people comparing fingerprints.
+
+A mosaic is an aid to comparison. There are 2^128 distinct pictures, which counts
+exact renderings and is not a measure of how reliably a person tells two apart. The
+sheet gives no evidence that a mosaic is easier to compare than the emoji. A match by
+eye does not prove that two identities are equal: compare the full digests.
+
 ### Choosing a length
 
 Each symbol carries six bits. A person compares a short fingerprint more reliably, and
@@ -176,7 +240,7 @@ last few symbols gets the strength of those symbols alone.
 
 A fingerprint only helps if a human can read it back, so the emoji alphabet favours
 common animals and then familiar foods over abstract, confusable symbols (no
-`🜲`/`⊕`/`◈`). Because both renderings are **byte-for-byte deterministic** and pinned
+`🜲`/`⊕`/`◈`). Because every rendering is **byte-for-byte deterministic** and pinned
 by a frozen conformance corpus, independent implementations — in any language — agree
 exactly. That matters when the *same* key fingerprint must look identical on a CLI, in
 a server log, and in a mobile app, so a user can compare across all three.
@@ -197,6 +261,9 @@ The three emoji functions treat a `length` of zero as one.
 | `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, equality, and `FromStr` for parsing |
 | `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
 | `LengthError`, `ParseError` | why a length or a text was refused |
+| `Mosaic` | a 32-byte digest as an 8×8 grid of two-bit glyphs: `from_digest`, `from_symbols`, `symbols()`, `glyph(row, column)`, `svg()` |
+| `MosaicSvg` | the SVG text of a mosaic: `Display`, `described(text)` |
+| `Glyph` | the four cell glyphs: `Empty`, `Solid`, `LeftHalf`, `TopHalf` |
 
 `EMOJI`, `LABELS`, and `ALPHABET_SIZE` expose the 64-entry alphabet directly, in case
 you want to render it yourself. `DEFAULT_LENGTH` is the conventional 11 symbols.
@@ -231,7 +298,43 @@ so the two outputs are not comparable:
 
 All three are part of the frozen output and stay as they are.
 
+**mosaic.** The symbols are the first 16 bytes of the BLAKE3 extendable output of
+the domain `visual-hashing/mosaic/1` and a zero byte, followed by the 32 digest
+bytes. The domain separates the scheme from emojihash. Those 128 bits are 64 two-bit
+symbols, most-significant bits first, placed row by row from the top left of an 8×8
+grid. Nothing is mirrored and no bit is dropped. Symbol 0 is a white cell, 1 a black
+cell, 2 a cell whose left half is black and 3 a cell whose top half is black.
+
+The picture is 96 units square. Each cell is 8 units, and the grid starts 16 units
+from the top and left edges. A black bar 30 units long and 6 high sits 6 units from
+the top and left edges, outside the grid. It carries no digest bit and marks the
+orientation: a rotated or mirrored picture shows the bar in another place. The
+background is an explicit white square, so the picture keeps its quiet zone on a dark
+page. The SVG uses no font, stylesheet, script or other resource.
+
+All black shapes are one path. For a grid of 64 black cells the path is 896 bytes,
+and the same cells as one `rect` element each are 2688 bytes; a whole document
+without a description is between 221 and 1117 bytes.
+
+`cargo run --release --locked --manifest-path measure/Cargo.toml` measures the cost.
+On a loaded development host, three runs gave these means:
+
+| Step | Mosaic | emojihash, 11 symbols | randomart |
+| --- | --- | --- | --- |
+| Derive the value | 186 to 230 ns | 219 to 406 ns | 336 to 408 ns |
+| Write the text from a held value | 1209 to 1691 ns | 75 to 95 ns | 491 to 586 ns |
+
+The mosaic module uses only `core`: deriving the symbols and writing the SVG call no
+allocator. The only allocations are those of the sink. The measurement counts the
+growths of a `String` sink: writing the SVG into an empty `String` grows it 4 times,
+and into a `String` with room, or into a buffer on the stack, 0 times. Writing the
+emoji text into an empty `String` grows it 4 times and the randomart text 5 times.
+
 ## Stability
+
+The mosaic's domain, symbol order, glyph assignment, geometry and SVG text are pinned
+by vectors like the other renderings, and join the wire contract in the first release
+that ships them.
 
 The 64-emoji alphabet and the randomart character ramp are a **wire contract**, and as
 of `1.0` that contract is binding: they will not change, because a fingerprint that
@@ -241,7 +344,7 @@ or a user's notes has to keep meaning what it meant.
 
 The API is frozen on the same terms: an existing item keeps its signature and its
 output. New items and new, separately named renderings are additions and arrive in
-minor versions. Vectors under `vectors/` pin both renderings byte-for-byte, and CI
+minor versions. Vectors under `vectors/` pin every rendering byte-for-byte, and CI
 fails on any drift.
 
 **No dependencies.** Not a short list — none. The crate carries its own one-shot
