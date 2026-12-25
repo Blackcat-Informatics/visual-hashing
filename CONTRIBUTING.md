@@ -36,6 +36,17 @@ still pass byte-for-byte.
 The vector scripts live under `python/scripts/`. Regenerate vectors only when
 the public rendering contract intentionally changes, then review the JSON diff.
 
+## Contributor License Agreement
+
+Contributions are accepted under the Blackcat Informatics® Inc. Individual
+Contributor License Agreement:
+https://gist.github.com/paudley/9dc0e45e79ad668b4c74b6c55a93e710
+
+CLA Assistant asks for your signature on your first pull request. One
+signature covers every Blackcat Informatics® repository that refers to it.
+
+## Licence of contributions
+
 Contributions are accepted under **MIT OR Apache-2.0 OR MulanPSL-2.0**. By
 contributing, you agree that your contribution may be distributed under any of
 the three. See [LICENSING.md](LICENSING.md) for what the three grants differ on

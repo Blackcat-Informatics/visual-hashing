@@ -1,12 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
 # SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
+# Policy: release 1
 name: Release
 
 # Requires a crates.io Trusted Publisher for:
 # Owner: Blackcat-Informatics
 # Repository: visual-hashing
 # Workflow: release.yml
-# Environment: (none)
+# Environment: release
+#
+# A run may be repeated. It uploads nothing when crates.io holds the version
+# with the bytes this run built, and stops when crates.io holds other bytes.
 
 on:
   push:
@@ -20,13 +24,144 @@ concurrency:
 permissions:
   contents: read
 
+# An explicit shell runs each step with `pipefail`, so a failed command in a
+# pipeline fails the step.
+defaults:
+  run:
+    shell: bash
+
+env:
+  CRATE: visual-hashing
+
 jobs:
-  publish:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.identity.outputs.version }}
+      stem: ${{ steps.identity.outputs.stem }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+      - name: Require a release tag on main that names the crate version
+        id: identity
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::A release starts from a release tag, not from $GITHUB_REF."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error::The tagged commit $GITHUB_SHA is not on main."
+            exit 1
+          fi
+          tag_version="${GITHUB_REF_NAME#v}"
+          version="$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -r --arg crate "$CRATE" '.packages[] | select(.name == $crate) | .version')"
+          if [ "$tag_version" != "$version" ]; then
+            echo "::error::The tag names version $tag_version and Cargo.toml names $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "stem=$CRATE-$version" >> "$GITHUB_OUTPUT"
+
+      # A pull request run does not count: the run must be the one for the
+      # push of this commit to main.
+      - name: Require a successful CI run for the push of this commit to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$GITHUB_SHA" -f event=push -f branch=main -f status=success \
+            --jq '.total_count')"
+          if [ "$runs" -lt 1 ]; then
+            echo "::error::No successful CI run exists for the push of $GITHUB_SHA to main."
+            exit 1
+          fi
+
+      - name: Build the crate once
+        env:
+          STEM: ${{ steps.identity.outputs.stem }}
+        run: |
+          cargo package --locked
+          built="$(find target/package -maxdepth 1 -name '*.crate' -printf '%f\n' | sort)"
+          if [ "$built" != "$STEM.crate" ]; then
+            echo "::error::Expected exactly $STEM.crate, found: $built"
+            exit 1
+          fi
+          mkdir dist
+          cp "target/package/$STEM.crate" dist/
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/${{ steps.identity.outputs.stem }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Bind the bill of materials to the crate
+        run: |
+          cd dist
+          sha256sum -- *.crate *.spdx.json > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+
+      - name: Upload the built files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  attest:
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
       attestations: write
+    steps:
+      - name: Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+
+      - name: Check the built files
+        run: sha256sum --check --strict SHA256SUMS
+
+      - name: Attest build provenance for the crate
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ needs.package.outputs.stem }}.crate
+
+      - name: Attest SBOM for crate
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ needs.package.outputs.stem }}.crate
+          sbom-path: ${{ needs.package.outputs.stem }}.spdx.json
+
+  publish:
+    needs: [package, attest]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+      STEM: ${{ needs.package.outputs.stem }}
+      # The crate's entry in the crates.io index: one JSON line for each
+      # version, with the SHA-256 digest of its file in `cksum`.
+      INDEX_URL: https://index.crates.io/vi/su/visual-hashing
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,50 +171,66 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
-      - name: Verify tag matches crate version
+      - name: Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
+      # Cargo packages the crate again when it publishes. This step proves
+      # before the upload that packaging this commit yields the attested bytes.
+      - name: Require a byte-identical rebuild of the attested crate
         run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')"
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "Tag version $TAG_VERSION does not match Cargo.toml version $PKG_VERSION"
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          cargo package --locked
+          cmp "dist/$STEM.crate" "target/package/$STEM.crate"
+
+      - name: Pass over a version that crates.io holds with the same bytes
+        id: registry
+        run: |
+          built="$(sha256sum "dist/$STEM.crate" | cut -d ' ' -f 1)"
+          held="$(curl --fail --silent --show-error --retry 3 "$INDEX_URL" \
+            | jq -r --arg version "$VERSION" 'select(.vers == $version) | .cksum')"
+          if [ -z "$held" ]; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          elif [ "$held" = "$built" ]; then
+            echo "crates.io holds $STEM with the built bytes; nothing to upload."
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::crates.io holds $STEM with digest $held; this run built $built."
             exit 1
           fi
 
-      - name: Verify package
-        run: |
-          cargo test --locked
-          cargo package --locked
-
-      - name: Attest build provenance for the crate
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: target/package/*.crate
-
-      - name: Generate SBOM
-        uses: anchore/sbom-action@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
-        with:
-          path: .
-          format: spdx-json
-          output-file: sbom-visual-hashing.spdx.json
-          upload-artifact: false
-
-      - name: Attest SBOM for crate
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: target/package/*.crate
-          sbom-path: sbom-visual-hashing.spdx.json
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: sbom-visual-hashing
-          path: sbom-visual-hashing.spdx.json
-
       - name: Authenticate to crates.io
         id: auth
+        if: steps.registry.outputs.pending == 'true'
         uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18 # v1.0.5
 
       - name: Publish to crates.io
-        run: cargo publish --locked --no-verify
+        if: steps.registry.outputs.pending == 'true'
+        run: cargo publish --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Require crates.io to state the digest of the attested crate
+        run: |
+          built="$(sha256sum "dist/$STEM.crate" | cut -d ' ' -f 1)"
+          held=""
+          for attempt in $(seq 1 30); do
+            # A failed fetch counts as an attempt; the comparison below
+            # fails unless the index states the built digest.
+            if ! held="$(curl --fail --silent --show-error --retry 3 "$INDEX_URL" \
+              | jq -r --arg version "$VERSION" 'select(.vers == $version) | .cksum')"; then
+              held=""
+            fi
+            if [ -n "$held" ]; then
+              break
+            fi
+            echo "The index does not list $STEM yet (attempt $attempt of 30)."
+            sleep 10
+          done
+          if [ "$held" != "$built" ]; then
+            echo "::error::crates.io states digest '$held' for $STEM; this run built $built."
+            exit 1
+          fi
+          echo "crates.io states the built digest $built for $STEM."
