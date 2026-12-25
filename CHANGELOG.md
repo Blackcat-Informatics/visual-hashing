@@ -8,8 +8,36 @@ All notable changes to `visual-hashing` are recorded here.
 
 ## [Unreleased]
 
+### Added
+
+- `EmojiHash`, an emoji fingerprint of 1 to 64 symbols as a fixed-size value. It
+  is built and written without heap allocation, implements `Display`, and gives
+  the name form with `labels()` and emoji-and-name pairs with `paired()`.
+- Checking. `EmojiHash` implements `FromStr` for a fingerprint written as emoji
+  or as names, to compare with the fingerprint computed from the bytes it
+  should describe. Equality covers the length. Parsing ignores letter case, commas, repeated whitespace and emoji
+  variation selectors, and accepts a hyphenated name as two words. A refusal is
+  a `ParseError` that gives the reason.
+- `Randomart`, the drunken-bishop grid as a fixed-size value with `Display`,
+  `labelled(label)` and `rows()`.
+- `DEFAULT_LENGTH`, the conventional 11 symbols.
+
+### Fixed
+
+- `randomart` no longer overflows a visit counter on an input above 1 GiB,
+  where a debug build panicked and a release build drew a wrapped count. The
+  count saturates, as it does in the Python reference. No smaller input is
+  affected.
+
 ### Changed
 
+- Rustdoc states each item's contract, and the examples in rustdoc and in the
+  README assert their output and run as tests. The crate-level example showed
+  output the functions do not produce.
+- The README describes the randomart frame as it is drawn and states how the
+  output differs from `ssh-keygen -lv`.
+- The stability statement says that new items and new named renderings are
+  additions.
 - The minimum supported Rust version is 1.101.0.
 
 ## [1.0.0] - 2026-09-17

@@ -8,25 +8,39 @@
 //!
 //! - [`emojihash`] / [`emojihash_labels`] — a BLAKE3-XOF digest sliced into
 //!   6-bit symbols indexing a fixed, nameable 64-emoji alphabet. Short, glanceable,
-//!   and speakable ("monkey pig apple …").
-//! - [`randomart`] — the OpenSSH-style "Drunken Bishop" ASCII-art grid you see
-//!   in `ssh-keygen -lv` output.
+//!   and speakable ("peach scorpion coconut …").
+//! - [`randomart`] — a "Drunken Bishop" ASCII-art grid, using the walk and the
+//!   character ramp of `ssh-keygen -lv`.
 //!
 //! ```
 //! use visual_hashing::{emojihash, emojihash_labels, randomart};
 //!
 //! let key = b"\x00\x01\x02\x03";
-//! println!("{}", emojihash(key, 11));        // 🐵 🐶 … (11 emoji)
-//! println!("{}", emojihash_labels(key, 11)); // monkey dog …
-//! println!("{}", randomart(key, "ED25519")); // +--[ED25519 …
+//! assert_eq!(emojihash(key, 6), "🍑 🦂 🥥 🦉 🐌 🦀");
+//! assert_eq!(emojihash_labels(key, 6), "peach scorpion coconut owl snail crab");
+//! assert!(randomart(key, "ED25519").starts_with("+--[ED25519       ]+\n"));
+//! ```
+//!
+//! [`EmojiHash`] and [`Randomart`] are the same renderings as fixed-size values
+//! that implement [`Display`](core::fmt::Display), for use without heap
+//! allocation. [`EmojiHash`] also parses a fingerprint that a person typed or
+//! read back, to compare with the fingerprint of the bytes it should describe:
+//!
+//! ```
+//! use visual_hashing::EmojiHash;
+//!
+//! let heard: EmojiHash = "peach scorpion coconut owl snail crab".parse()?;
+//! assert_eq!(heard, EmojiHash::new(b"\x00\x01\x02\x03", 6)?);
+//! # Ok::<(), Box<dyn core::error::Error>>(())
 //! ```
 //!
 //! Both renderings are byte-for-byte deterministic and gated by a frozen
 //! conformance corpus, so independent implementations agree exactly.
 //!
-//! The crate has **no runtime dependencies** and needs only `alloc`, so it
-//! works anywhere you can allocate a `String` — including `no_std` targets and
-//! wasm.
+//! The crate has **no runtime dependencies** and works on `no_std` targets and
+//! wasm. It links `alloc` for the functions that return a `String` or a `Vec`,
+//! so a `no_std` program that uses it provides a global allocator. The
+//! fixed-size values do not allocate.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -40,5 +54,13 @@ mod blake3;
 mod emojihash;
 mod randomart;
 
-pub use emojihash::{emoji_indices, emojihash, emojihash_labels, ALPHABET_SIZE, EMOJI, LABELS};
-pub use randomart::randomart;
+pub use emojihash::{
+    emoji_indices, emojihash, emojihash_labels, EmojiHash, EmojiLabels, EmojiPairs, LengthError,
+    ParseError, ALPHABET_SIZE, DEFAULT_LENGTH, EMOJI, LABELS,
+};
+pub use randomart::{randomart, LabelledRandomart, Randomart};
+
+/// Runs the README's examples as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
