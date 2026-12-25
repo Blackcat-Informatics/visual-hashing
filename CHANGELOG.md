@@ -8,6 +8,10 @@ All notable changes to `visual-hashing` are recorded here.
 
 ## [Unreleased]
 
+### Changed
+
+- The minimum supported Rust version is 1.101.0.
+
 ## [1.0.0] - 2026-09-17
 
 ### Added
