@@ -7,7 +7,7 @@
 //
 //     cargo build -p visual-hashing-wasm --release --target wasm32-unknown-unknown
 //
-// then run `node --test wasm/test/`. `VISUAL_HASHING_WASM` names another
+// then run `node --test wasm/test/vectors.test.mjs`. `VISUAL_HASHING_WASM` names another
 // module file.
 
 import assert from "node:assert/strict";
@@ -107,11 +107,20 @@ test("a fingerprint read back by a person is checked", async () => {
   assert.equal(vh.emojihash(key), vh.emojihash(key, 11));
   assert.equal(vh.emojihashPairs(key, 3), "🍑 peach, 🦂 scorpion, 🥥 coconut");
 
-  assert.equal(vh.fingerprintMatches(key, "🍑 🦂 🥥"), true);
-  assert.equal(vh.fingerprintMatches(key, " Peach, SCORPION coconut "), true);
-  assert.equal(vh.fingerprintMatches(key, "peach scorpion crab"), false);
-  assert.equal(vh.fingerprintMatches(Uint8Array.of(0, 1, 2, 4), "peach scorpion coconut"), false);
-  assert.deepEqual(vh.parseFingerprint("peach scorpion"), vh.emojiIndices(key, 2));
+  assert.equal(vh.fingerprintMatches(key, vh.emojihash(key)), true);
+  assert.equal(vh.fingerprintMatches(key, vh.emojihashLabels(key)), true);
+  assert.equal(vh.fingerprintMatches(key, "🍑 🦂 🥥", 3), true);
+  assert.equal(vh.fingerprintMatches(key, " Peach, SCORPION coconut ", 3), true);
+  assert.equal(vh.fingerprintMatches(key, "peach scorpion crab", 3), false);
+  assert.equal(vh.fingerprintMatches(Uint8Array.of(0, 1, 2, 4), "peach scorpion coconut", 3), false);
+  // A correct prefix checks fewer bits than the caller asked for and does not match.
+  assert.equal(vh.fingerprintMatches(key, "peach scorpion coconut"), false);
+  assert.equal(vh.fingerprintMatches(key, "peach", 3), false);
+
+  // A returned array is a copy: the next call does not change it.
+  const parsed = vh.parseFingerprint("peach scorpion");
+  assert.deepEqual(Array.from(vh.emojiIndices(Uint8Array.of(9), 2)).length, 2);
+  assert.deepEqual(parsed, vh.emojiIndices(key, 2));
 
   // Bytes are read from a view at its own offset, and from a buffer.
   const padded = Uint8Array.of(9, 0, 1, 2, 3, 9);
@@ -150,6 +159,7 @@ test("a refused call names its reason and leaves the module usable", () => {
   refusal(() => vh.parseFingerprint("peach, nothing"), "fingerprint-unknown-symbol", 7);
   refusal(() => vh.parseFingerprint("🍑 ".repeat(65)), "fingerprint-too-long", 0);
   refusal(() => vh.fingerprintMatches(digest, "nothing"), "fingerprint-unknown-symbol", 0);
+  refusal(() => vh.fingerprintMatches(digest, "peach", 0), "length", 0);
   refusal(() => vh.sshRandomart(digest, "ED\n25519", 256, "SHA256"), "label-key-type", 2);
   refusal(() => vh.sshRandomart(digest, "ED25519", 256, "SHA\u00e9"), "label-hash", 3);
   refusal(() => vh.mosaicSvg(new Uint8Array(31)), "digest-length", 31);
@@ -162,6 +172,8 @@ test("a refused call names its reason and leaves the module usable", () => {
   assert.throws(() => vh.emojihash(digest, -1), RangeError);
   assert.throws(() => vh.randomart(digest, 7), TypeError);
   assert.throws(() => vh.qrSvg(digest, { captions: "one line" }), TypeError);
+  // An input above the limit of 256 MiB is refused before the module takes memory.
+  assert.throws(() => vh.emojihash(new Uint8Array(2 ** 28 + 1)), RangeError);
 
   assert.equal(vh.emojihash(Uint8Array.of(0, 1, 2, 3), 3), "🍑 🦂 🥥");
 });

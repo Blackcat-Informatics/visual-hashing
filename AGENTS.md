@@ -18,7 +18,7 @@ library and the standard library only.
 `wasm/` is a third package, `visual-hashing-wasm`. `wasm/src/lib.rs` exports
 the renderings and the fingerprint check from a WebAssembly module, and
 `wasm/js/visual-hashing.mjs` wraps those exports for JavaScript, with its types
-in `wasm/js/visual-hashing.d.ts`. `wasm/test/vectors.test.mjs` runs every vector
+in `wasm/js/visual-hashing.d.mts`. `wasm/test/vectors.test.mjs` runs every vector
 through the built module.
 
 [README.md](README.md) states the contract of each rendering.
@@ -66,7 +66,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
 cargo build -p visual-hashing-wasm --release --target wasm32-unknown-unknown
-node --test wasm/test/
+node --test wasm/test/vectors.test.mjs
 cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo publish --locked --dry-run

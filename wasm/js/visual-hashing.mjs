@@ -5,7 +5,7 @@
 //
 // The module holds no code of the renderings: each function passes its
 // arguments to the WebAssembly module built from the Rust library and returns
-// what that module writes. `visual-hashing.d.ts` states the types.
+// what that module writes. `visual-hashing.d.mts` states the types.
 
 /** The names of the refusals, by the status number of the WebAssembly module. */
 const STATUS = [
@@ -28,9 +28,13 @@ const STATUS = [
   "payload",
   "scale",
   "captions",
+  "memory",
 ];
 
 const MAX_U32 = 0xffffffff;
+
+/** The largest input the WebAssembly module takes, in bytes: 256 MiB. */
+const MAX_INPUT = 2 ** 28;
 
 /** A refusal of the WebAssembly module. */
 export class VisualHashingError extends Error {
@@ -82,8 +86,8 @@ function bind(instance) {
   const view = (address, length) => new Uint8Array(wasm.memory.buffer, address >>> 0, length);
 
   function put(slot, bytes) {
-    if (bytes.length > MAX_U32) {
-      throw new RangeError("an input is at most 4294967295 bytes");
+    if (bytes.length > MAX_INPUT) {
+      throw new RangeError(`an input is at most ${MAX_INPUT} bytes`);
     }
     const address = wasm.vh_input(slot, bytes.length) >>> 0;
     if (address === 0) {
@@ -146,10 +150,10 @@ function bind(instance) {
       return bytes(wasm.vh_parse_fingerprint());
     },
 
-    fingerprintMatches(data, fingerprintText) {
+    fingerprintMatches(data, fingerprintText, length = defaultLength) {
       put(0, asBytes(data, "data"));
       putText(1, asText(fingerprintText, "fingerprint"));
-      return bytes(wasm.vh_fingerprint_matches())[0] === 1;
+      return bytes(wasm.vh_fingerprint_matches(asCount(length, "length")))[0] === 1;
     },
 
     randomart(data, label = "") {

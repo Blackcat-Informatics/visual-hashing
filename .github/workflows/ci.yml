@@ -72,7 +72,7 @@ jobs:
 
       - name: Wasm module vectors
         if: runner.os == 'Linux'
-        run: node --test wasm/test/
+        run: node --test wasm/test/vectors.test.mjs
 
       - name: Package dry-run
         if: runner.os == 'Linux'

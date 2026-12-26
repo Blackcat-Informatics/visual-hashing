@@ -23,7 +23,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
 cargo build -p visual-hashing-wasm --release --target wasm32-unknown-unknown
-node --test wasm/test/
+node --test wasm/test/vectors.test.mjs
 cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo package --locked --list

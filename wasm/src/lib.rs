@@ -11,8 +11,8 @@
 //!
 //! The module owns four input slots and one output buffer. The caller asks for
 //! a slot of a length with `vh_input`, which returns the address of that many
-//! bytes in the exported `memory`, or zero when the slot does not exist or the
-//! memory cannot grow. The caller writes the bytes there and then calls an
+//! bytes in the exported `memory`, or zero when the slot does not exist, the
+//! length is above 268435456 or the memory cannot grow. The caller writes the bytes there and then calls an
 //! operation. An operation reads the slots that its description names, so the
 //! caller fills each of those before the call. Text is UTF-8.
 //!
@@ -21,6 +21,10 @@
 //! the output holds a message in UTF-8, and `vh_detail` gives the number that
 //! the status documents, such as a byte offset. An address is valid until the
 //! next call into the module.
+//!
+//! A result that grows with its input is written with allocations that can
+//! fail, and a failure is the refusal `Memory`. The limit on a slot keeps the
+//! memory that the small allocations need.
 //!
 //! # Unsafe code
 //!
@@ -32,11 +36,12 @@
 
 #![deny(unsafe_code)]
 
+use std::fmt::{self, Display, Write as _};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use visual_hashing::{
-    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, LabelError,
-    LabelField, LengthError, Mosaic, ParseError, PayloadError, SshRandomart, DEFAULT_LENGTH,
+    emoji_indices, emojihash, emojihash_labels, DigestQr, EmojiHash, LabelError, LabelField,
+    LengthError, Mosaic, ParseError, PayloadError, Randomart, SshRandomart, DEFAULT_LENGTH,
 };
 
 /// The number of input slots.
@@ -45,6 +50,10 @@ const SLOTS: usize = 4;
 /// The largest fingerprint length an operation accepts, as in the
 /// command-line tool. It bounds the memory one call takes.
 const MAX_LENGTH: u32 = 1024;
+
+/// The largest input slot, in bytes: 256 MiB. Four full slots leave three
+/// quarters of a 32-bit address space to the results.
+const MAX_INPUT: usize = 1 << 28;
 
 /// The status of an operation. `js/visual-hashing.mjs` names each in the same
 /// order.
@@ -89,6 +98,8 @@ enum Status {
     Scale = 17,
     /// The caption slot is not a sequence of length-prefixed lines.
     Captions = 18,
+    /// The module has no memory for the result.
+    Memory = 19,
 }
 
 /// Why an operation is refused.
@@ -106,6 +117,31 @@ impl Refusal {
             message: message.to_string(),
         }
     }
+}
+
+impl Refusal {
+    fn memory() -> Self {
+        Self::new(Status::Memory, 0, "the module has no memory for the result")
+    }
+}
+
+/// A byte sink whose growth can fail, so that a result too large for the
+/// memory is a refusal.
+struct Sink(Vec<u8>);
+
+impl fmt::Write for Sink {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.try_reserve(text.len()).map_err(|_| fmt::Error)?;
+        self.0.extend_from_slice(text.as_bytes());
+        Ok(())
+    }
+}
+
+/// The text of a value, for a result that grows with its input.
+fn text_of(value: impl Display) -> Result<Vec<u8>, Refusal> {
+    let mut sink = Sink(Vec::new());
+    write!(sink, "{value}").map_err(|_| Refusal::memory())?;
+    Ok(sink.0)
 }
 
 impl From<LengthError> for Refusal {
@@ -215,6 +251,7 @@ impl Inputs {
                     format_args!("caption {} is not UTF-8: {error}", lines.len()),
                 )
             })?;
+            lines.try_reserve(1).map_err(|_| Refusal::memory())?;
             lines.push(line);
             rest = tail;
         }
@@ -236,7 +273,7 @@ static STATE: Mutex<State> = Mutex::new(State {
 });
 
 /// The state. A WebAssembly instance runs one call at a time, so the lock is
-/// free, and a poisoned lock still holds a usable state.
+/// free. Taking a poisoned lock as it is keeps this function without a panic.
 fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -245,6 +282,8 @@ fn state() -> MutexGuard<'static, State> {
 fn run(operation: impl FnOnce(&Inputs) -> Result<Vec<u8>, Refusal>) -> i32 {
     let mut state = state();
     let state = &mut *state;
+    // The last result is freed before the next one is built.
+    state.output = Vec::new();
     match operation(&state.inputs) {
         Ok(output) => {
             state.output = output;
@@ -284,8 +323,9 @@ mod operations {
     //! The safe function behind each export.
 
     use super::{
-        emoji_indices, emojihash, emojihash_labels, free_length, randomart, run, state,
-        value_length, DigestQr, EmojiHash, Mosaic, Refusal, SshRandomart, Status, DEFAULT_LENGTH,
+        emoji_indices, emojihash, emojihash_labels, free_length, run, state, text_of, value_length,
+        DigestQr, EmojiHash, Mosaic, Randomart, Refusal, SshRandomart, Status, DEFAULT_LENGTH,
+        MAX_INPUT,
     };
 
     pub fn input(slot: u32, len: u32) -> *mut u8 {
@@ -294,10 +334,11 @@ mod operations {
         let Some(buffer) = slot.and_then(|slot| state.inputs.0.get_mut(slot)) else {
             return std::ptr::null_mut();
         };
-        let Ok(len) = usize::try_from(len) else {
+        // The bytes the slot held are freed before the new ones are taken.
+        drop(std::mem::take(buffer));
+        let Some(len) = usize::try_from(len).ok().filter(|&len| len <= MAX_INPUT) else {
             return std::ptr::null_mut();
         };
-        buffer.clear();
         if buffer.try_reserve_exact(len).is_err() {
             return std::ptr::null_mut();
         }
@@ -354,23 +395,24 @@ mod operations {
         })
     }
 
-    pub fn fingerprint_matches() -> i32 {
+    pub fn fingerprint_matches(length: u32) -> i32 {
         run(|inputs| {
+            let expected = EmojiHash::new(inputs.bytes(0), value_length(length))?;
             let stated: EmojiHash = inputs.text(1)?.parse()?;
-            let computed = EmojiHash::new(inputs.bytes(0), stated.indices().len())?;
-            Ok(vec![u8::from(stated == computed)])
+            Ok(vec![u8::from(stated == expected)])
         })
     }
 
     pub fn randomart_text() -> i32 {
-        run(|inputs| Ok(randomart(inputs.bytes(0), inputs.text(1)?).into_bytes()))
+        // The text of `randomart`, which is this value written to a string.
+        run(|inputs| text_of(Randomart::new(inputs.bytes(0)).labelled(inputs.text(1)?)))
     }
 
     pub fn ssh_randomart(key_bits: u32) -> i32 {
         run(|inputs| {
             let art =
                 SshRandomart::new(inputs.bytes(0), inputs.text(1)?, key_bits, inputs.text(2)?)?;
-            Ok(art.to_string().into_bytes())
+            text_of(art)
         })
     }
 
@@ -386,12 +428,11 @@ mod operations {
                 Mosaic::from_symbols(inputs.symbols(0)?)
             };
             let svg = mosaic.svg();
-            let text = if described == 0 {
-                svg.to_string()
+            if described == 0 {
+                text_of(svg)
             } else {
-                svg.described(inputs.text(1)?).to_string()
-            };
-            Ok(text.into_bytes())
+                text_of(svg.described(inputs.text(1)?))
+            }
         })
     }
 
@@ -428,8 +469,7 @@ mod operations {
                 )
             })?;
             let lines = inputs.captions(1)?;
-            let svg = qr.svg().scaled(scale).captioned(&lines);
-            Ok(svg.to_string().into_bytes())
+            text_of(qr.svg().scaled(scale).captioned(&lines))
         })
     }
 
@@ -452,7 +492,8 @@ macro_rules! export {
 
 export! {
     /// Size input `slot` to `len` zero bytes and return their address, or
-    /// zero when the slot does not exist or the memory cannot grow.
+    /// zero when the slot does not exist, `len` is above 268435456 or the
+    /// memory cannot grow.
     vh_input(slot: u32, len: u32) -> *mut u8 = operations::input
 }
 export! {
@@ -497,9 +538,10 @@ export! {
 }
 export! {
     /// One byte: 1 when the fingerprint text of slot 1 equals the fingerprint
-    /// of the bytes of slot 0 at the length of that text, and 0 when it does
-    /// not.
-    vh_fingerprint_matches() -> i32 = operations::fingerprint_matches
+    /// of `length` symbols of the bytes of slot 0, and 0 when it does not,
+    /// which includes a text of another length. A length outside 1 to 64 is
+    /// refused.
+    vh_fingerprint_matches(length: u32) -> i32 = operations::fingerprint_matches
 }
 export! {
     /// The text of `randomart` for the bytes of slot 0 and the label of slot 1.

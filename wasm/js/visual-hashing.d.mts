@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
 // SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 
-/** Bytes given to a function: a `Uint8Array`, an `ArrayBuffer` or a view of one. */
+/**
+ * Bytes given to a function: a `Uint8Array`, an `ArrayBuffer` or a view of one,
+ * of at most 268435456 bytes.
+ */
 export type Bytes = Uint8Array | ArrayBuffer | ArrayBufferView;
 
 /** Why the module refused a call. */
@@ -42,10 +45,15 @@ export type ErrorCode =
   | "scale"
   /** The caption lines could not be passed to the module. */
   | "captions"
+  /** The module has no memory for the result. */
+  | "memory"
   /** A status this file does not name. */
   | "unknown";
 
-/** A refusal of the module. `message` is the text of the Rust error. */
+/**
+ * A refusal of the module. `message` states the reason in English: the text
+ * of the Rust error, or of the module for a limit of its own.
+ */
 export class VisualHashingError extends Error {
   readonly name: "VisualHashingError";
   readonly code: ErrorCode;
@@ -67,7 +75,8 @@ export interface QrSvgOptions {
  *
  * A function throws `TypeError` or `RangeError` for an argument of the wrong
  * type or range, and `VisualHashingError` when the module refuses the call.
- * A string is passed as UTF-8, so a lone surrogate becomes U+FFFD.
+ * A string is passed as UTF-8, so a lone surrogate becomes U+FFFD, and its
+ * UTF-8 form is at most 268435456 bytes. A returned array is a copy.
  */
 export interface VisualHashing {
   /** The conventional fingerprint length, 11. */
@@ -86,9 +95,11 @@ export interface VisualHashing {
   parseFingerprint(fingerprint: string): Uint8Array;
   /**
    * Whether a fingerprint written as emoji or as names is the fingerprint of
-   * `data` at the length of that text. Text that is not a fingerprint throws.
+   * `length` symbols of `data`. A fingerprint of another length does not match,
+   * so a correct prefix is `false`. `length` is 1 to 64. Text that is not a
+   * fingerprint throws.
    */
-  fingerprintMatches(data: Bytes, fingerprint: string): boolean;
+  fingerprintMatches(data: Bytes, fingerprint: string, length?: number): boolean;
 
   /** The text of `randomart`. `data` is meant to be a digest of at most 32 bytes. */
   randomart(data: Bytes, label?: string): string;
