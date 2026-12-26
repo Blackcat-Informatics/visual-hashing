@@ -72,7 +72,9 @@ pub use emojihash::{
 };
 pub use mosaic::{Glyph, Mosaic, MosaicSvg};
 pub use qr::{DigestQr, DigestQrSvg, PayloadError};
-pub use randomart::{randomart, LabelError, LabelledRandomart, Randomart, SshRandomart};
+pub use randomart::{
+    randomart, LabelError, LabelField, LabelledRandomart, Randomart, SshRandomart,
+};
 
 /// Runs the README's examples as doctests.
 #[cfg(doctest)]

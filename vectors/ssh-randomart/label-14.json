@@ -1,8 +1,0 @@
-{
-  "art": "+[ED25519-SK 256]-+\n|EX+.o.           |\n|XO.  .           |\n|o..   .          |\n|       .         |\n|        S        |\n|                 |\n|                 |\n|                 |\n|                 |\n+----[SHA256]-----+",
-  "command": "",
-  "digest": "000102030405060708090a0b0c0d0e0f",
-  "hash_label": "SHA256",
-  "key_label": "ED25519-SK 256",
-  "public_key": ""
-}

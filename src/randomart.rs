@@ -151,11 +151,11 @@ impl fmt::Display for LabelledRandomart<'_> {
     }
 }
 
-/// The longest bracketed label a border holds, in bytes. A longer one is cut
-/// to this length, brackets included, as `ssh-keygen` cuts it.
+/// The longest text a border holds, brackets included. `ssh-keygen` cuts a
+/// longer text to this length.
 const LABEL_FIELD: usize = WIDTH - 1;
 
-/// A label in its brackets, cut to the field.
+/// The text of a border: a label in its brackets, cut to the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Bracketed {
     text: [u8; LABEL_FIELD],
@@ -163,27 +163,53 @@ struct Bracketed {
 }
 
 impl Bracketed {
-    fn new(label: &str) -> Result<Self, LabelError> {
-        if let Some(index) = label
-            .bytes()
-            .position(|byte| !(0x20..=0x7e).contains(&byte))
-        {
-            return Err(LabelError { index });
-        }
+    /// `parts` joined inside one pair of brackets, cut to the field.
+    fn cut(parts: &[&[u8]]) -> Self {
+        let inner = parts.iter().flat_map(|part| part.iter().copied());
         let mut text = [0u8; LABEL_FIELD];
         let mut len = 0;
         for byte in core::iter::once(b'[')
-            .chain(label.bytes())
+            .chain(inner)
             .chain(core::iter::once(b']'))
             .take(LABEL_FIELD)
         {
             text[len] = byte;
             len += 1;
         }
-        Ok(Self { text, len })
+        Self { text, len }
     }
 
-    /// Write a border: the label centred in a rule 17 columns wide, with the
+    /// The text of the lower border.
+    fn hash(label: &str) -> Result<Self, LabelError> {
+        printable(label, LabelField::Hash)?;
+        Ok(Self::cut(&[label.as_bytes()]))
+    }
+
+    /// The text of the upper border: the type and the size, or the type alone
+    /// where both in their brackets are wider than the border.
+    fn key(key_type: &str, key_bits: u32) -> Result<Self, LabelError> {
+        printable(key_type, LabelField::KeyType)?;
+        let mut digits = [0u8; 10];
+        let mut first = digits.len();
+        let mut rest = key_bits;
+        loop {
+            first -= 1;
+            digits[first] = b"0123456789"[(rest % 10) as usize];
+            rest /= 10;
+            if rest == 0 {
+                break;
+            }
+        }
+        let size = &digits[first..];
+        // Two brackets and a space surround the type and the size.
+        Ok(if key_type.len() + size.len() + 3 > WIDTH {
+            Self::cut(&[key_type.as_bytes()])
+        } else {
+            Self::cut(&[key_type.as_bytes(), b" ", size])
+        })
+    }
+
+    /// Write a border: the text centred in a rule 17 columns wide, with the
     /// odd column to its right, between two corners.
     fn border(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let left = (WIDTH - self.len) / 2;
@@ -201,16 +227,43 @@ impl Bracketed {
     }
 }
 
+/// Refuse a label that holds a byte outside printable ASCII.
+fn printable(label: &str, field: LabelField) -> Result<(), LabelError> {
+    match label
+        .bytes()
+        .position(|byte| !(0x20..=0x7e).contains(&byte))
+    {
+        Some(index) => Err(LabelError { field, index }),
+        None => Ok(()),
+    }
+}
+
+/// A label of an [`SshRandomart`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LabelField {
+    /// The key type, in the upper border.
+    KeyType,
+    /// The hash label, in the lower border.
+    Hash,
+}
+
 /// Why [`SshRandomart::new`] refused a label: it holds a byte that is not
 /// printable ASCII, such as a control character or part of a character
 /// outside ASCII.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LabelError {
+    field: LabelField,
     index: usize,
 }
 
 impl LabelError {
-    /// The byte offset of the first refused byte in the label.
+    /// The label that was refused.
+    #[must_use]
+    pub const fn field(&self) -> LabelField {
+        self.field
+    }
+
+    /// The byte offset of the first refused byte in that label.
     #[must_use]
     pub const fn index(&self) -> usize {
         self.index
@@ -219,9 +272,13 @@ impl LabelError {
 
 impl fmt::Display for LabelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self.field {
+            LabelField::KeyType => "key type",
+            LabelField::Hash => "hash label",
+        };
         write!(
             f,
-            "the label holds a byte that is not printable ASCII at offset {}; use only the \
+            "the {name} holds a byte that is not printable ASCII at offset {}; use only the \
              characters from space to tilde",
             self.index
         )
@@ -232,18 +289,25 @@ impl core::error::Error for LabelError {}
 
 /// The randomart that `ssh-keygen -lv` prints, byte for byte.
 ///
-/// Pass the fingerprint digest that `ssh-keygen` walks, which is the hash of
-/// the public key blob and not the key: for `SHA256:` fingerprints, the 32
-/// bytes that the Base64 text after the colon encodes. `key_label` is the
-/// text of the upper border, such as `ED25519 256` or `RSA 2048`, and
-/// `hash_label` the text of the lower border, such as `SHA256`.
+/// Pass the digest of the fingerprint that `ssh-keygen` prints beside the
+/// art: for a `SHA256:` fingerprint, the 32 bytes that the Base64 text after
+/// the colon encodes. That digest is the hash of the public key blob, and for
+/// a certificate the hash of the blob of the key it certifies. `key_type` and
+/// `key_bits` are the type and the size that `ssh-keygen -l` prints, such as
+/// `ED25519` and 256 or `RSA` and 2048, and `hash_label` is the text of the
+/// lower border, such as `SHA256`.
 ///
-/// The frame is 19 columns wide on all 11 lines. Each label is written in
-/// square brackets and centred in its border, with the odd column to its
-/// right. A label longer than 14 bytes is cut so that the label and its
-/// brackets fill 16 columns; this follows the 16-byte field of the OpenSSH
-/// source and was not observed from `ssh-keygen`, whose own labels are
-/// shorter. A walk that ends on its start square shows `E` there.
+/// The frame is 19 columns wide on all 11 lines. Each border holds a text in
+/// square brackets, centred, with the odd column to its right:
+///
+/// - The upper border holds the type, a space and the size. Where that text
+///   with its brackets is longer than 17 bytes, it holds the type alone, so
+///   an Ed25519 certificate shows `[ED25519-CERT]`.
+/// - The lower border holds the hash label.
+/// - A text longer than 16 bytes with its brackets is cut to 16, which drops
+///   the closing bracket: the type `MLDSA44-ED25519` shows `[MLDSA44-ED25519`.
+///
+/// A walk that ends on its start square shows `E` there.
 ///
 /// This rendering is separate from [`Randomart`], whose frame and marks are
 /// frozen and differ. Use this one to compare with `ssh-keygen` output.
@@ -256,7 +320,7 @@ impl core::error::Error for LabelError {}
 /// use visual_hashing::SshRandomart;
 ///
 /// let digest: Vec<u8> = (0u8..16).collect();
-/// let art = SshRandomart::new(&digest, "ED25519 256", "SHA256")?;
+/// let art = SshRandomart::new(&digest, "ED25519", 256, "SHA256")?;
 /// let expected = "\
 /// +--[ED25519 256]--+
 /// |EX+.o.           |
@@ -270,7 +334,7 @@ impl core::error::Error for LabelError {}
 /// |                 |
 /// +----[SHA256]-----+";
 /// assert_eq!(art.to_string(), expected);
-/// assert!(SshRandomart::new(&digest, "ED25519\n256", "SHA256").is_err());
+/// assert!(SshRandomart::new(&digest, "ED25519\n", 256, "SHA256").is_err());
 /// # Ok::<(), visual_hashing::LabelError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -281,16 +345,22 @@ pub struct SshRandomart {
 }
 
 impl SshRandomart {
-    /// Walk `digest` and frame the grid with the two labels.
+    /// Walk `digest` and frame the grid with the key type and size above and
+    /// the hash label below.
     ///
     /// # Errors
     ///
-    /// [`LabelError`] if either label holds a byte that is not printable
-    /// ASCII, which covers every control character. The key label is checked
-    /// first.
-    pub fn new(digest: &[u8], key_label: &str, hash_label: &str) -> Result<Self, LabelError> {
-        let upper = Bracketed::new(key_label)?;
-        let lower = Bracketed::new(hash_label)?;
+    /// [`LabelError`] if `key_type` or `hash_label` holds a byte that is not
+    /// printable ASCII, which covers every control character. The key type is
+    /// checked first.
+    pub fn new(
+        digest: &[u8],
+        key_type: &str,
+        key_bits: u32,
+        hash_label: &str,
+    ) -> Result<Self, LabelError> {
+        let upper = Bracketed::key(key_type, key_bits)?;
+        let lower = Bracketed::hash(hash_label)?;
         let (mut rows, (x, y)) = walk(digest);
         // The start mark is written first: where the walk ends on its start
         // square, the end mark wins, as in OpenSSH.

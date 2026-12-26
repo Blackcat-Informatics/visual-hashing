@@ -146,16 +146,29 @@ def randomart(data: bytes, label: str = "") -> str:
     return "\n".join(lines)
 
 
-def _ssh_border(label: str) -> str:
+def _ssh_printable(label: str) -> None:
     if any(not 0x20 <= ord(ch) <= 0x7E for ch in label):
         raise ValueError("a label holds only printable ASCII")
-    text = f"[{label}]"[:16]
+
+
+def _ssh_border(text: str) -> str:
+    text = text[:16]
     left = (17 - len(text)) // 2
     return "+" + "-" * left + text + "-" * (17 - left - len(text)) + "+"
 
 
-def ssh_randomart(digest: bytes, key_label: str, hash_label: str) -> str:
-    """The randomart of `ssh-keygen -lv`: the same walk in the OpenSSH frame."""
+def ssh_randomart(digest: bytes, key_type: str, key_bits: int, hash_label: str) -> str:
+    """The randomart of `ssh-keygen -lv`: the same walk in the OpenSSH frame.
+
+    The upper border holds the type and the size, or the type alone where both
+    in their brackets are longer than 17 characters. Each border text is cut to
+    16 characters.
+    """
+    _ssh_printable(key_type)
+    _ssh_printable(hash_label)
+    title = f"[{key_type} {key_bits}]"
+    if len(title) > 17:
+        title = f"[{key_type}]"
     width, height = 17, 9
     start_x, start_y = width // 2, height // 2
     grid = [[0] * width for _ in range(height)]
@@ -166,7 +179,7 @@ def ssh_randomart(digest: bytes, key_label: str, hash_label: str) -> str:
             x = max(0, x - 1) if move & 1 == 0 else min(width - 1, x + 1)
             y = max(0, y - 1) if move & 2 == 0 else min(height - 1, y + 1)
             grid[y][x] += 1
-    lines = [_ssh_border(key_label)]
+    lines = [_ssh_border(title)]
     for row_idx, row in enumerate(grid):
         cells = []
         for col_idx, count in enumerate(row):
@@ -177,7 +190,7 @@ def ssh_randomart(digest: bytes, key_label: str, hash_label: str) -> str:
             else:
                 cells.append(_RANDOMART_VALUES[min(count, len(_RANDOMART_VALUES) - 1)])
         lines.append("|" + "".join(cells) + "|")
-    lines.append(_ssh_border(hash_label))
+    lines.append(_ssh_border(f"[{hash_label}]"))
     return "\n".join(lines)
 
 

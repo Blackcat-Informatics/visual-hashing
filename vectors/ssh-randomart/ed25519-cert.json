@@ -1,0 +1,10 @@
+{
+  "art": "+-[ED25519-CERT]--+\n|                 |\n|               . |\n|              o .|\n|             = +o|\n|        S   . B==|\n|         . ...*=E|\n|        o....*.*+|\n|      +.ooo.=+=..|\n|     . OO*o==o+o |\n+----[SHA256]-----+",
+  "command": "ssh-keygen -lv -E sha256 -f key.pub",
+  "digest": "dfaeea232f76bbee616f7c6edb5c6959aa3f5335f224de0fa9b44d69159ab7c7",
+  "fingerprint": "SHA256:367qIy92u+5hb3xu21xpWao/UzXyJN4PqbRNaRWat8c",
+  "hash_label": "SHA256",
+  "key_bits": 256,
+  "key_type": "ED25519-CERT",
+  "public_key": "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAINpMuE6Tv1CuGZ707kZXP8Ux823pn1FOGSnvWrVmdfFtAAAAIOeeGyXv2mhD6MMCbicZIjNcyR4Rk7cQdS7luotfE4uxAAAAAAAAAAAAAAABAAAABnZlY3RvcgAAAAAAAAAAAAAAAP//////////AAAAAAAAAIIAAAAVcGVybWl0LVgxMS1mb3J3YXJkaW5nAAAAAAAAABdwZXJtaXQtYWdlbnQtZm9yd2FyZGluZwAAAAAAAAAWcGVybWl0LXBvcnQtZm9yd2FyZGluZwAAAAAAAAAKcGVybWl0LXB0eQAAAAAAAAAOcGVybWl0LXVzZXItcmMAAAAAAAAAAAAAADMAAAALc3NoLWVkMjU1MTkAAAAgLols4bsj0UQbNKXrwnMEw2+DBXrfabvqAXZJrk52VN0AAABTAAAAC3NzaC1lZDI1NTE5AAAAQEPOrhESK5ZMbKil8tHrrnpCwST5OGFHb5b7Aapqtp4tomDslJWnDr7F2S9RSLyPouYX9q+ZuOXxTzw1AkXAngI="
+}

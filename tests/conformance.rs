@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::fmt::Write as _;
 
 use visual_hashing::{
-    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, Mosaic,
-    ParseError, PayloadError, Randomart, SshRandomart,
+    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, LabelField,
+    Mosaic, ParseError, PayloadError, Randomart, SshRandomart,
 };
 
 fn vectors_dir(kind: &str) -> PathBuf {
@@ -329,14 +329,22 @@ fn ssh_randomart_vectors() {
                 "art",
                 "command",
                 "digest",
+                "fingerprint",
                 "hash_label",
-                "key_label",
+                "key_bits",
+                "key_type",
                 "public_key",
             ],
         );
         let digest = unhex(v["digest"].str());
-        let art = SshRandomart::new(&digest, v["key_label"].str(), v["hash_label"].str())
-            .expect("vector labels are printable ASCII");
+        let key_bits = u32::try_from(v["key_bits"].uint()).expect("a 32-bit key size");
+        let art = SshRandomart::new(
+            &digest,
+            v["key_type"].str(),
+            key_bits,
+            v["hash_label"].str(),
+        )
+        .expect("vector labels are printable ASCII");
         let text = art.to_string();
         assert_eq!(text, v["art"].str(), "{path:?}");
         // The frame is 19 columns on every one of its 11 lines.
@@ -357,25 +365,30 @@ fn ssh_randomart_vectors() {
             }
         }
     }
-    assert!(paths.len() >= 7, "expected ssh-randomart vectors");
-    assert!(recorded >= 3, "expected recorded ssh-keygen output");
+    assert!(paths.len() >= 13, "expected ssh-randomart vectors");
+    assert!(recorded >= 5, "expected recorded ssh-keygen output");
     assert_eq!(ends_on_start, 1, "one recorded walk ends on its start");
 }
 
 /// FAILURE PATH: a label that could break the frame is refused, with the
-/// offset of the first byte that is not printable ASCII.
+/// label and the offset of the first byte that is not printable ASCII.
 #[test]
 fn ssh_randomart_refuses_unprintable_labels() {
     let digest = [0u8; 32];
-    for (key_label, hash_label, index) in [
-        ("ED25519\n256", "SHA256", 7),
-        ("ED25519 256", "\u{1b}[31mSHA256", 0),
-        ("clé", "SHA256", 2),
-        ("ED25519 256", "SHA\u{7f}", 3),
+    for (key_type, hash_label, field, index) in [
+        ("ED25519\n", "SHA256", LabelField::KeyType, 7),
+        ("ED25519", "\u{1b}[31mSHA256", LabelField::Hash, 0),
+        ("clé", "SHA256", LabelField::KeyType, 2),
+        ("ED25519", "SHA\u{7f}", LabelField::Hash, 3),
+        ("\r", "\n", LabelField::KeyType, 0),
     ] {
-        let error = SshRandomart::new(&digest, key_label, hash_label)
+        let error = SshRandomart::new(&digest, key_type, 256, hash_label)
             .expect_err("an unprintable label is refused");
-        assert_eq!(error.index(), index, "{key_label:?} {hash_label:?}");
+        assert_eq!(
+            (error.field(), error.index()),
+            (field, index),
+            "{key_type:?} {hash_label:?}"
+        );
     }
 }
 
