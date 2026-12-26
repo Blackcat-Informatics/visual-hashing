@@ -250,6 +250,7 @@ fn vector_files(kind: &str) -> Vec<PathBuf> {
 #[test]
 fn emojihash_vectors() {
     let paths = vector_files("emojihash");
+    let mut out_of_range = 0;
     for path in &paths {
         let v = read_vector(path, &["data", "emoji", "indices", "labels", "length"]);
         let data = unhex(v["data"].str());
@@ -264,9 +265,17 @@ fn emojihash_vectors() {
             "{path:?}"
         );
 
+        // The typed value holds 1 to 64 symbols and refuses any other length.
+        // The functions above treat 0 as 1 and have no upper limit.
+        if !(1..=EmojiHash::MAX_LENGTH).contains(&length) {
+            assert!(EmojiHash::new(&data, length).is_err(), "{path:?}");
+            out_of_range += 1;
+            continue;
+        }
+
         // The typed value writes the frozen text, and both written forms
         // parse back to that value.
-        let hash = EmojiHash::new(&data, length).expect("vector lengths are in range");
+        let hash = EmojiHash::new(&data, length).expect("the length is in range");
         assert_eq!(hash.to_string(), v["emoji"].str(), "{path:?}");
         assert_eq!(hash.labels().to_string(), v["labels"].str(), "{path:?}");
         for form in ["emoji", "labels"] {
@@ -275,10 +284,11 @@ fn emojihash_vectors() {
         }
     }
     assert!(
-        paths.len() >= 4,
+        paths.len() >= 10,
         "expected emojihash vectors, found {}",
         paths.len()
     );
+    assert_eq!(out_of_range, 2, "a length of 0 and a length above 64");
 }
 
 #[test]
@@ -297,7 +307,7 @@ fn randomart_vectors() {
         }
     }
     assert!(
-        paths.len() >= 5,
+        paths.len() >= 9,
         "expected randomart vectors, found {}",
         paths.len()
     );
