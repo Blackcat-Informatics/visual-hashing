@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::fmt::Write as _;
 
 use visual_hashing::{
-    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, Mosaic,
-    ParseError, PayloadError, Randomart,
+    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, LabelField,
+    Mosaic, ParseError, PayloadError, Randomart, SshRandomart,
 };
 
 use vectors::{read_vector, unhex};
@@ -90,6 +90,85 @@ fn randomart_vectors() {
         "expected randomart vectors, found {}",
         paths.len()
     );
+}
+
+/// WIRE LAW: the OpenSSH-exact rendering equals recorded `ssh-keygen -lv`
+/// output for an Ed25519 key, an RSA key, a key whose walk ends on its start
+/// square, two certificates and a key with a long type name, and the frozen
+/// art for an empty digest and for border texts at their limits.
+#[test]
+fn ssh_randomart_vectors() {
+    let paths = vector_files("ssh-randomart");
+    let mut recorded = 0;
+    let mut ends_on_start = 0;
+    for path in &paths {
+        let v = read_vector(
+            path,
+            &[
+                "art",
+                "command",
+                "digest",
+                "fingerprint",
+                "hash_label",
+                "key_bits",
+                "key_type",
+                "public_key",
+            ],
+        );
+        let digest = unhex(v["digest"].str());
+        let key_bits = u32::try_from(v["key_bits"].uint()).expect("a 32-bit key size");
+        let art = SshRandomart::new(
+            &digest,
+            v["key_type"].str(),
+            key_bits,
+            v["hash_label"].str(),
+        )
+        .expect("vector labels are printable ASCII");
+        let text = art.to_string();
+        assert_eq!(text, v["art"].str(), "{path:?}");
+        // The frame is 19 columns on every one of its 11 lines.
+        assert_eq!(text.lines().count(), 11, "{path:?}");
+        assert!(text.lines().all(|line| line.len() == 19), "{path:?}");
+
+        if !v["command"].str().is_empty() {
+            recorded += 1;
+            assert!(!v["public_key"].str().is_empty(), "{path:?}");
+            // The frozen rendering walks the same digest; the two differ only
+            // in the frame and in the mark on a shared start and end square.
+            let frozen = Randomart::new(&digest);
+            if art.rows()[4][8] == b'E' {
+                ends_on_start += 1;
+                assert_eq!(frozen.rows()[4][8], b'S', "{path:?}");
+            } else {
+                assert_eq!(frozen.rows(), art.rows(), "{path:?}");
+            }
+        }
+    }
+    assert!(paths.len() >= 13, "expected ssh-randomart vectors");
+    assert!(recorded >= 6, "expected recorded ssh-keygen output");
+    assert_eq!(ends_on_start, 1, "one recorded walk ends on its start");
+}
+
+/// FAILURE PATH: a label that could break the frame is refused, with the
+/// label and the offset of the first byte that is not printable ASCII.
+#[test]
+fn ssh_randomart_refuses_unprintable_labels() {
+    let digest = [0u8; 32];
+    for (key_type, hash_label, field, index) in [
+        ("ED25519\n", "SHA256", LabelField::KeyType, 7),
+        ("ED25519", "\u{1b}[31mSHA256", LabelField::Hash, 0),
+        ("clé", "SHA256", LabelField::KeyType, 2),
+        ("ED25519", "SHA\u{7f}", LabelField::Hash, 3),
+        ("\r", "\n", LabelField::KeyType, 0),
+    ] {
+        let error = SshRandomart::new(&digest, key_type, 256, hash_label)
+            .expect_err("an unprintable label is refused");
+        assert_eq!(
+            (error.field(), error.index()),
+            (field, index),
+            "{key_type:?} {hash_label:?}"
+        );
+    }
 }
 
 fn symbols_of(hex: &str) -> [u8; 16] {

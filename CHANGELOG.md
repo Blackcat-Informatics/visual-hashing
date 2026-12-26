@@ -17,6 +17,13 @@ All notable changes to `visual-hashing` are recorded here.
   match, 1 for a mismatch and 2 for text that does not parse. The library is
   unchanged and keeps no dependency.
 
+- `SshRandomart`, the randomart that `ssh-keygen -lv` prints, byte for byte:
+  the OpenSSH frame with the key type and size above and a hash label below,
+  and `E` where a walk ends on its start square. A label that is not printable
+  ASCII is refused with a `LabelError`, which names the label as a
+  `LabelField`. Vectors under `vectors/ssh-randomart` hold recorded
+  `ssh-keygen` output. `randomart` and `Randomart` keep their output.
+
 - More frozen vectors, for implementations in other languages. emojihash
   gains lengths 0, 1, 6, 43 and 65 and an input longer than one BLAKE3 chunk.
   randomart gains a walk that passes the top of the character ramp, a walk

@@ -146,6 +146,54 @@ def randomart(data: bytes, label: str = "") -> str:
     return "\n".join(lines)
 
 
+def _ssh_printable(label: str) -> None:
+    if any(not 0x20 <= ord(ch) <= 0x7E for ch in label):
+        raise ValueError("a label holds only printable ASCII")
+
+
+def _ssh_border(text: str) -> str:
+    text = text[:16]
+    left = (17 - len(text)) // 2
+    return "+" + "-" * left + text + "-" * (17 - left - len(text)) + "+"
+
+
+def ssh_randomart(digest: bytes, key_type: str, key_bits: int, hash_label: str) -> str:
+    """The randomart of `ssh-keygen -lv`: the same walk in the OpenSSH frame.
+
+    The upper border holds the type and the size, or the type alone where both
+    in their brackets are longer than 17 characters. Each border text is cut to
+    16 characters.
+    """
+    _ssh_printable(key_type)
+    _ssh_printable(hash_label)
+    title = f"[{key_type} {key_bits}]"
+    if len(title) > 17:
+        title = f"[{key_type}]"
+    width, height = 17, 9
+    start_x, start_y = width // 2, height // 2
+    grid = [[0] * width for _ in range(height)]
+    x, y = start_x, start_y
+    for byte in digest:
+        for shift in range(0, 8, 2):
+            move = (byte >> shift) & 0x3
+            x = max(0, x - 1) if move & 1 == 0 else min(width - 1, x + 1)
+            y = max(0, y - 1) if move & 2 == 0 else min(height - 1, y + 1)
+            grid[y][x] += 1
+    lines = [_ssh_border(title)]
+    for row_idx, row in enumerate(grid):
+        cells = []
+        for col_idx, count in enumerate(row):
+            if (col_idx, row_idx) == (x, y):
+                cells.append("E")  # the end mark wins on the start square
+            elif (col_idx, row_idx) == (start_x, start_y):
+                cells.append("S")
+            else:
+                cells.append(_RANDOMART_VALUES[min(count, len(_RANDOMART_VALUES) - 1)])
+        lines.append("|" + "".join(cells) + "|")
+    lines.append(_ssh_border(f"[{hash_label}]"))
+    return "\n".join(lines)
+
+
 _MOSAIC_DOMAIN: Final[bytes] = b"visual-hashing/mosaic/1\x00"
 _MOSAIC_SIDE: Final[int] = 8
 _MOSAIC_CELL: Final[int] = 8

@@ -1,0 +1,10 @@
+{
+  "art": "+--[ED25519 256]--+\n|                 |\n|                 |\n|                 |\n|                 |\n|        E        |\n|                 |\n|                 |\n|                 |\n|                 |\n+----[SHA256]-----+",
+  "command": "",
+  "digest": "",
+  "fingerprint": "",
+  "hash_label": "SHA256",
+  "key_bits": 256,
+  "key_type": "ED25519",
+  "public_key": ""
+}

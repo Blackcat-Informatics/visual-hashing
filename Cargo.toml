@@ -27,6 +27,7 @@ include = [
     "tests/**",
     "vectors/emojihash/*.json",
     "vectors/randomart/*.json",
+    "vectors/ssh-randomart/*.json",
     "vectors/mosaic/*.json",
     "vectors/mosaic-symbols/*.json",
     "vectors/qr/*.json",

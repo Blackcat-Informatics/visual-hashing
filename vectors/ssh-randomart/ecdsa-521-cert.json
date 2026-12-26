@@ -1,0 +1,10 @@
+{
+  "art": "+[ECDSA-CERT 521]-+\n|    + o . = o..  |\n|   = = o.+.o.=   |\n|.o. = +  o.ooE   |\n|+* . o +  o+.    |\n|* * . o S  .o    |\n|.= B             |\n|.o+ o            |\n|o+.. o           |\n| o+.+            |\n+----[SHA256]-----+",
+  "command": "ssh-keygen -lv -E sha256 -f key.pub",
+  "digest": "9811e2c32b0f4226e738edd9e8920fdf99024c17d933dd8dd93e536c49eac07d",
+  "fingerprint": "SHA256:mBHiwysPQibnOO3Z6JIP35kCTBfZM92N2T5TbEnqwH0",
+  "hash_label": "SHA256",
+  "key_bits": 521,
+  "key_type": "ECDSA-CERT",
+  "public_key": "ecdsa-sha2-nistp521-cert-v01@openssh.com AAAAKGVjZHNhLXNoYTItbmlzdHA1MjEtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgiQNuHunpTNYTZWLAT5uAgxj3hNVymgmv6Uo4I5Cyqf8AAAAIbmlzdHA1MjEAAACFBACOHwtGQ944GbYKX1K1EJOUxbfelHKfn5XMSt+YDKB404YKEQZPo0YHnV+i2Mio5eCtDFwlPlhGmfj1bC9io/laAgAVzjCbhQak2Fyqo+gw9hLH1+ACaastYAbYCqtLPD04RUoq0QhbNvbhFwgZEVvD5dgtHUaVXe7DGMnCNplxD/XaXAAAAAAAAAAAAAAAAQAAAAZ2ZWN0b3IAAAAAAAAAAAAAAAD//////////wAAAAAAAACCAAAAFXBlcm1pdC1YMTEtZm9yd2FyZGluZwAAAAAAAAAXcGVybWl0LWFnZW50LWZvcndhcmRpbmcAAAAAAAAAFnBlcm1pdC1wb3J0LWZvcndhcmRpbmcAAAAAAAAACnBlcm1pdC1wdHkAAAAAAAAADnBlcm1pdC11c2VyLXJjAAAAAAAAAAAAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIBApWJl7W/KqVNA9TvnWFssyoOnDzthvG0UmJBvVnULHAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECvUpHLIM4u5QwX4d3cpsAHe5QpfKhMFIXEwvp9OfAs6L7vRRaKIoQgIuGPspRsthHNbFoXkXwg3HF89E+PlCkC"
+}
