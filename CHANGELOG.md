@@ -10,6 +10,11 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- `SPEC.md`, a specification of the emoji fingerprint, its parsing and the
+  randomart renderings for implementations in other languages, with the
+  alphabet as a table of index, code point, emoji and label, and the shape of
+  the vector files. No output changes.
+
 - `SshRandomart`, the randomart that `ssh-keygen -lv` prints, byte for byte:
   the OpenSSH frame with the key type and size above and a hash label below,
   and `E` where a walk ends on its start square. A label that is not printable

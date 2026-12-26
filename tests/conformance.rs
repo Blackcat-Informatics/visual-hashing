@@ -18,7 +18,7 @@ use std::fmt::Write as _;
 
 use visual_hashing::{
     emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, LabelField,
-    Mosaic, ParseError, PayloadError, Randomart, SshRandomart,
+    Mosaic, ParseError, PayloadError, Randomart, SshRandomart, EMOJI, LABELS,
 };
 
 fn vectors_dir(kind: &str) -> PathBuf {
@@ -739,4 +739,23 @@ fn reader_rejects_malformed_vectors() {
     }
 
     std::panic::set_hook(hook);
+}
+
+/// WIRE LAW: the alphabet table of `SPEC.md` equals `EMOJI` and `LABELS`, row
+/// for row, with the code point of each emoji.
+#[test]
+fn specification_alphabet_equals_the_tables() {
+    let spec = include_str!("../SPEC.md");
+    let rows: Vec<&str> = spec.lines().filter(|line| line.contains("| U+")).collect();
+    assert_eq!(rows.len(), EMOJI.len(), "one table row for each symbol");
+    for (index, row) in rows.iter().enumerate() {
+        let emoji = EMOJI[index];
+        let mut chars = emoji.chars();
+        let code = u32::from(chars.next().expect("an emoji"));
+        assert_eq!(chars.next(), None, "{emoji} is one scalar value");
+        assert_eq!(
+            *row,
+            format!("| {index} | U+{code:04X} | {emoji} | `{}` |", LABELS[index])
+        );
+    }
 }

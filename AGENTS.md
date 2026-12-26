@@ -12,6 +12,9 @@ scanner can compare: an emoji fingerprint (`src/emojihash.rs`), a randomart grid
 (`src/qr.rs`). `src/blake3.rs` is the crate's own one-shot BLAKE3.
 
 [README.md](README.md) states the contract of each rendering.
+[SPEC.md](SPEC.md) states the emoji fingerprint and the randomart renderings for
+an implementation in another language; a test holds its alphabet table to the
+code.
 [CONTRIBUTING.md](CONTRIBUTING.md) states how to contribute, and
 [LICENSING.md](LICENSING.md) the licence terms.
 
@@ -66,7 +69,8 @@ A new rendering is a new, separately named item. It does not change a frozen one
 3. Read the new vectors in `tests/conformance.rs`, and add the directory to
    `include` in `Cargo.toml`.
 4. State the contract in the rustdoc of each public item and in `README.md`, and
-   record the addition in `CHANGELOG.md`.
+   record the addition in `CHANGELOG.md`. Describe the new vector directory in
+   `SPEC.md`.
 
 To change what an existing rendering draws, add a new named scheme beside it.
 

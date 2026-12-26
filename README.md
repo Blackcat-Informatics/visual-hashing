@@ -321,6 +321,10 @@ by a frozen conformance corpus, independent implementations — in any language 
 exactly. That matters when the *same* key fingerprint must look identical on a CLI, in
 a server log, and in a mobile app, so a user can compare across all three.
 
+[SPEC.md](SPEC.md) states the emoji fingerprint, its parsing and the randomart
+renderings for an implementation in another language, with the alphabet as a table
+and the shape of the vector files.
+
 ## API
 
 | Function | Returns |
