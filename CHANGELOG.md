@@ -10,6 +10,16 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- `DigestQr`, a 32-byte digest as a standard QR code for an exact check by a
+  scanner. The payload is `B3ID`, a version byte and the digest; the symbol is
+  version 4 at level Q in byte mode with the standard mask of lowest penalty.
+  `DigestQr::parse_payload` returns the digest of scanned bytes or a
+  `PayloadError` that names a wrong magic, an unsupported version or a wrong
+  length. `DigestQrSvg` writes the symbol with its quiet zone, an optional pixel
+  scale and optional caption lines. Vectors under `vectors/qr`, `vectors/qr-svg`
+  and `vectors/qr-payload` pin it, and the example `qr_card` draws a card and
+  checks a scan.
+
 - `Mosaic`, a monochrome shape-mosaic fingerprint. It draws a 32-byte digest as
   an 8 by 8 grid of two-bit glyphs under its own hash domain, and writes
   deterministic SVG that uses no font, colour or outside resource. `Glyph` and

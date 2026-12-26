@@ -12,7 +12,9 @@ use std::fmt::Write as _;
 use std::hint::black_box;
 use std::time::Instant;
 
-use visual_hashing::{emojihash, randomart, EmojiHash, Mosaic, Randomart, DEFAULT_LENGTH};
+use visual_hashing::{
+    emojihash, randomart, DigestQr, EmojiHash, Mosaic, Randomart, DEFAULT_LENGTH,
+};
 
 const ROUNDS: u32 = 200_000;
 
@@ -37,7 +39,7 @@ impl std::fmt::Write for CountingString {
 
 /// A fixed buffer that accepts text until it is full.
 struct StackSink {
-    bytes: [u8; 2048],
+    bytes: [u8; 8192],
     len: usize,
 }
 
@@ -69,7 +71,8 @@ fn main() {
     let mosaic = Mosaic::from_digest(&digest);
     let art = Randomart::new(&digest);
     let hash = EmojiHash::new(&digest, DEFAULT_LENGTH).expect("the default length is in range");
-    let mut buffer = String::with_capacity(2048);
+    let qr = DigestQr::new(&digest);
+    let mut buffer = String::with_capacity(8192);
 
     println!("-- derivation, no text");
     time("Mosaic::from_digest", || {
@@ -80,6 +83,9 @@ fn main() {
     });
     time("Randomart::new", || {
         black_box(Randomart::new(black_box(&digest)));
+    });
+    time("DigestQr::new", || {
+        black_box(DigestQr::new(black_box(&digest)));
     });
 
     println!("-- emission from a held value into a reused buffer");
@@ -95,21 +101,32 @@ fn main() {
         buffer.clear();
         write!(buffer, "{}", black_box(&art)).expect("a String accepts text");
     });
+    time("DigestQr svg", || {
+        buffer.clear();
+        write!(buffer, "{}", black_box(&qr).svg()).expect("a String accepts text");
+    });
 
     // A sink on the stack: the write reaches no allocator.
     let mut stack = StackSink {
-        bytes: [0; 2048],
+        bytes: [0; 8192],
         len: 0,
     };
     time("Mosaic svg into a stack buffer", || {
         stack.len = 0;
         write!(stack, "{}", black_box(&mosaic).svg()).expect("the buffer holds the document");
     });
+    time("DigestQr svg into a stack buffer", || {
+        stack.len = 0;
+        write!(stack, "{}", black_box(&qr).svg()).expect("the buffer holds the document");
+    });
     black_box(&stack.bytes[..stack.len]);
 
     println!("-- derivation and emission into a new String");
     time("Mosaic::from_digest + svg().to_string()", || {
         black_box(Mosaic::from_digest(black_box(&digest)).svg().to_string());
+    });
+    time("DigestQr::new + svg().to_string()", || {
+        black_box(DigestQr::new(black_box(&digest)).svg().to_string());
     });
     time("emojihash (11 symbols)", || {
         black_box(emojihash(black_box(&digest), DEFAULT_LENGTH));
@@ -137,13 +154,25 @@ fn main() {
         "Randomart text                               {:>7}",
         text.growths
     );
+    let mut code = CountingString::default();
+    write!(code, "{}", qr.svg()).expect("a String accepts text");
+    println!(
+        "DigestQr svg                                 {:>7}",
+        code.growths
+    );
     let mut roomy = CountingString {
-        text: String::with_capacity(2048),
+        text: String::with_capacity(8192),
         growths: 0,
     };
     write!(roomy, "{}", mosaic.svg()).expect("a String accepts text");
     println!(
         "Mosaic svg into a String with room           {:>7}",
+        roomy.growths
+    );
+    roomy.text.clear();
+    write!(roomy, "{}", qr.svg()).expect("a String accepts text");
+    println!(
+        "DigestQr svg into a String with room         {:>7}",
         roomy.growths
     );
 
@@ -162,6 +191,23 @@ fn main() {
     println!(
         "randomart                                    {:>7}",
         art.to_string().len()
+    );
+
+    let sizes: Vec<usize> = (0..=255u8)
+        .map(|byte| DigestQr::new(&[byte; 32]).svg().to_string().len())
+        .collect();
+    println!(
+        "DigestQr svg, this digest                    {:>7}",
+        qr.svg().to_string().len()
+    );
+    println!(
+        "DigestQr svg, least / most of 256 digests    {:>7} / {}",
+        sizes.iter().min().expect("256 sizes"),
+        sizes.iter().max().expect("256 sizes")
+    );
+    println!(
+        "DigestQr value in memory                     {:>7}",
+        std::mem::size_of::<DigestQr>()
     );
 
     // The same 64 cells as one element each, the alternative to one path.

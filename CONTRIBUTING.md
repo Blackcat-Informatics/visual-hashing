@@ -43,6 +43,10 @@ cargo run --release --locked --manifest-path measure/Cargo.toml
 The vector scripts live under `python/scripts/`. Regenerate vectors only when
 the public rendering contract intentionally changes, then review the JSON diff.
 
+`python/scripts/check_qr.py` compares the QR symbols with outside encoders and
+decoders. No gate runs it, because it needs programs the crate does not: run it
+after a change to `src/qr.rs`, as its header describes, and record what it prints.
+
 ## Contributor License Agreement
 
 Contributions are accepted under the Blackcat Informatics® Inc. Individual

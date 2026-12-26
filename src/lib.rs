@@ -15,6 +15,10 @@
 //! A third, [`Mosaic`], draws a 32-byte digest as an 8 by 8 grid of black and
 //! white shapes in SVG, for surfaces that show pictures.
 //!
+//! [`DigestQr`] is not a fingerprint for the eye: it encodes a 32-byte digest
+//! as a standard QR code, so that a scanner recovers every bit and
+//! [`DigestQr::parse_payload`] returns the digest for an exact comparison.
+//!
 //! ```
 //! use visual_hashing::{emojihash, emojihash_labels, randomart};
 //!
@@ -56,13 +60,16 @@ extern crate std;
 mod blake3;
 mod emojihash;
 mod mosaic;
+mod qr;
 mod randomart;
+mod xml;
 
 pub use emojihash::{
     emoji_indices, emojihash, emojihash_labels, EmojiHash, EmojiLabels, EmojiPairs, LengthError,
     ParseError, ALPHABET_SIZE, DEFAULT_LENGTH, EMOJI, LABELS,
 };
 pub use mosaic::{Glyph, Mosaic, MosaicSvg};
+pub use qr::{DigestQr, DigestQrSvg, PayloadError};
 pub use randomart::{randomart, LabelledRandomart, Randomart};
 
 /// Runs the README's examples as doctests.

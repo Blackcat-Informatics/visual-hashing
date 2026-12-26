@@ -29,6 +29,10 @@ include = [
     "vectors/randomart/*.json",
     "vectors/mosaic/*.json",
     "vectors/mosaic-symbols/*.json",
+    "vectors/qr/*.json",
+    "vectors/qr-svg/*.json",
+    "vectors/qr-payload/*.json",
+    "examples/**",
 ]
 
 [dev-dependencies]
