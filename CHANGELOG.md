@@ -10,6 +10,13 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- `visual-hash`, a command-line tool in the second package
+  `visual-hashing-cli`. It prints the emoji, label, pair and randomart forms
+  and a JSON object for a file, standard input or hexadecimal bytes, and its
+  `verify` subcommand checks a fingerprint with the exit statuses 0 for a
+  match, 1 for a mismatch and 2 for text that does not parse. The library is
+  unchanged and keeps no dependency.
+
 - More frozen vectors, for implementations in other languages. emojihash
   gains lengths 0, 1, 6, 43 and 65 and an input longer than one BLAKE3 chunk.
   randomart gains a walk that passes the top of the character ramp, a walk

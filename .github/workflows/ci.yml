@@ -40,11 +40,11 @@ jobs:
 
       - name: Format
         if: runner.os == 'Linux'
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
       - name: Clippy
         if: runner.os == 'Linux'
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Rustdoc
         if: runner.os == 'Linux'
@@ -53,7 +53,7 @@ jobs:
         run: cargo doc --no-deps
 
       - name: Test
-        run: cargo test --locked
+        run: cargo test --locked --workspace
 
       - name: Wasm library build
         if: runner.os == 'Linux'

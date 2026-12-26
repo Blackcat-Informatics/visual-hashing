@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
+# SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
+
+[package]
+name = "visual-hashing-cli"
+description = "visual-hash: print and check the visual fingerprints of visual-hashing from a shell"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.101.0"
+license = "MIT OR Apache-2.0 OR MulanPSL-2.0"
+repository = "https://github.com/Blackcat-Informatics/visual-hashing"
+publish = false
+
+[[bin]]
+name = "visual-hash"
+path = "src/main.rs"
+
+# The library and the standard library are the only code the tool uses.
+[dependencies]
+visual-hashing = { path = ".." }
