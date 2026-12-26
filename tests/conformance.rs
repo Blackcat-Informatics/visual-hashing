@@ -506,7 +506,7 @@ fn reader_rejects_malformed_vectors() {
     std::panic::set_hook(Box::new(|_| {}));
 
     for (input, what) in cases {
-        let result = std::panic::catch_unwind(|| vectors::parse(input.as_bytes()));
+        let result = std::panic::catch_unwind(|| vectors::parse(input.as_bytes(), what));
         assert!(result.is_err(), "reader accepted {what}: {input}");
     }
 

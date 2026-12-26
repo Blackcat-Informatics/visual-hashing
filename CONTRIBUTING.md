@@ -6,8 +6,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 
 Thanks for your interest in `visual-hashing`.
 
-This repository contains one Rust crate plus the conformance vectors that pin
-its emojihash, randomart, mosaic and QR output. Behavior changes must update the generated
+This repository contains the Rust library crate, the conformance vectors that
+pin its emojihash, randomart, mosaic and QR output, and the command-line tool
+`visual-hash` in `cli/`. Behavior changes must update the generated
 vectors and keep the Rust implementation byte-for-byte compatible with the
 reference data.
 
@@ -20,7 +21,7 @@ cargo test --locked --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
-cargo deny check
+cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo package --locked --list
 cargo publish --locked --dry-run

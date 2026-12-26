@@ -17,4 +17,4 @@ path = "src/main.rs"
 
 # The library and the standard library are the only code the tool uses.
 [dependencies]
-visual-hashing = { path = ".." }
+visual-hashing = { path = "..", version = "1.0.0" }

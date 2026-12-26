@@ -97,7 +97,7 @@ fn prints_every_emojihash_vector() {
         }
 
         let json = printed(&args("json"));
-        let object = vectors::parse(json.as_bytes());
+        let object = vectors::parse(json.as_bytes(), "the JSON output");
         let keys: Vec<&str> = object.keys().map(String::as_str).collect();
         assert_eq!(
             keys,
@@ -196,6 +196,14 @@ fn verify_returns_its_three_exit_statuses() {
         (&["verify", "--hex", hex, "peach griffin"], 2, ""),
         (&["verify", "--hex", hex, ""], 2, ""),
         (&["verify", "--hex", hex, "🍑 peach"], 2, ""),
+        // More symbols than a fingerprint holds, whatever the length.
+        (&["verify", "--hex", hex, "--", &"🍑".repeat(65)], 2, ""),
+        // Text that is also the name of an option is never a match.
+        (&["verify", "--hex", hex, "--", "--help"], 2, ""),
+        (&["verify", "--hex", hex, "--", "--version"], 2, ""),
+        (&["verify", "--hex", hex, "--help"], 3, ""),
+        (&["verify", "--hex", hex, "-h"], 3, ""),
+        (&["verify", "--hex", hex, "--version"], 3, ""),
     ];
     for (args, status, stdout) in cases {
         assert_eq!(
@@ -237,6 +245,10 @@ fn wrong_arguments_and_unreadable_input_exit_3() {
         &["verify", "--hex", "00", "peach", "scorpion"],
         &["verify", "--length", "0", "--hex", "00", "peach"],
         &["verify", "--length", "65", "--hex", "00", "peach"],
+        // The length is judged before the text and before the input is read.
+        &["verify", "--length", "65", "peach griffin"],
+        &["--format", "randomart", "--length", "5", "--hex", "00"],
+        &["--help", "--hex", "00"],
         &["verify", "--format", "json", "--hex", "00", "peach"],
     ];
     for args in cases {

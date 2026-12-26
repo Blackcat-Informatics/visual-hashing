@@ -94,4 +94,4 @@ jobs:
           tool: cargo-deny
 
       - name: Dependency licences, advisories and sources
-        run: cargo deny check
+        run: cargo deny --workspace check

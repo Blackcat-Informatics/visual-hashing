@@ -346,7 +346,8 @@ $ visual-hash --format labels --file id_ed25519.pub
 | `json` | one object on one line |
 
 `--length N` sets the number of symbols and is 11 without the option. Printing
-accepts 0 to 1024, and 0 prints one symbol, as `emojihash` does.
+accepts 0 to 1024, and 0 prints one symbol, as `emojihash` does. The option does
+not apply to `randomart`, which draws every input byte, and is refused with it.
 
 **JSON.** The object is on one line and always holds these seven keys:
 
@@ -373,7 +374,12 @@ as names by the rules of [Checking a fingerprint](#checking-a-fingerprint). It
 compares the text with the fingerprint of the input at the length of `--length`,
 which is 11 without the option and at most 64. It prints `match` or `mismatch`.
 A correct fingerprint of another length is a mismatch, so a short prefix does not
-pass.
+pass. A text of more than 64 symbols does not parse.
+
+Text that begins with a hyphen is read as an option. Put `--` before a
+fingerprint that comes from elsewhere, so that no such text is read as one:
+`visual-hash verify --file key.pub -- "$FINGERPRINT"`. `--help` and `--version`
+are whole invocations and are refused beside any other argument.
 
 ```text
 $ visual-hash verify --hex 00010203 "peach scorpion coconut owl snail crab corn whale bear cherries dog"

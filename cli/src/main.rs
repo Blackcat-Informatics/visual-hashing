@@ -25,7 +25,9 @@ visual-hash: print or check the visual fingerprint of some bytes
 
 USAGE
     visual-hash [--format FORMAT] [--length N] [--label TEXT] [INPUT]
-    visual-hash verify [--length N] [INPUT] FINGERPRINT
+    visual-hash verify [--length N] [INPUT] [--] FINGERPRINT
+    visual-hash --help
+    visual-hash --version
 
 INPUT
     --file PATH   read the bytes of a file
@@ -37,9 +39,11 @@ OPTIONS
     --format FORMAT   emoji (the default), labels, pairs, randomart or json
     --length N        the number of symbols, 11 by default. Printing accepts
                       0 to 1024, and 0 prints one symbol. verify accepts 1 to 64.
+                      It does not apply to --format randomart.
     --label TEXT      the header label of --format randomart
-    --help            print this text
-    --version         print the version
+    --                end of the options; what follows is not read as one
+
+    --help and --version are whole invocations and take no other argument.
 
 FORMATS
     emoji       the emoji of the fingerprint, separated by spaces
@@ -53,7 +57,9 @@ FORMATS
 VERIFY
     FINGERPRINT is emoji or names, as the emoji and labels formats print them.
     It matches when it equals the fingerprint of the input at the length of
-    --length. A correct fingerprint of another length is a mismatch.
+    --length. A correct fingerprint of another length is a mismatch, and a
+    text of more than 64 symbols does not parse. Text that begins with a
+    hyphen is read as an option unless -- stands before it.
 
 EXIT STATUS
     0   printed, or the fingerprint matches
@@ -170,12 +176,8 @@ fn run(args: impl Iterator<Item = OsString>, out: &mut dyn Write) -> Result<u8, 
                     status: EXIT_UNPARSED,
                     message: format!("the fingerprint does not parse: {message}"),
                 })?;
-            let expected = EmojiHash::new(&read(source)?, length).map_err(|_| {
-                Failure::failed(format!(
-                    "verify needs a --length from 1 to {}, found {length}",
-                    EmojiHash::MAX_LENGTH
-                ))
-            })?;
+            let expected = EmojiHash::new(&read(source)?, length)
+                .map_err(|error| Failure::failed(format!("{error}")))?;
             return if candidate == expected {
                 emit(out, "match\n", 0)
             } else {
@@ -254,7 +256,18 @@ fn read(source: Source) -> Result<Vec<u8>, Failure> {
 
 /// Read the arguments into a command, or say what is wrong with them.
 fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, Failure> {
-    let mut args = args.peekable();
+    let args: Vec<OsString> = args.collect();
+    // Help and the version are whole invocations. Inside any other invocation
+    // the same text is an unknown option, so that no fingerprint text can make
+    // `verify` exit 0 without a match.
+    if let [only] = args.as_slice() {
+        match only.to_str() {
+            Some("--help" | "-h") => return Ok(Command::Help),
+            Some("--version") => return Ok(Command::Version),
+            _ => {}
+        }
+    }
+    let mut args = args.into_iter().peekable();
     let verify = args.next_if(|arg| arg == "verify").is_some();
 
     let mut format = None;
@@ -275,8 +288,6 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, Failure> {
         };
         match name {
             "--" => options = false,
-            "--help" | "-h" => return Ok(Command::Help),
-            "--version" => return Ok(Command::Version),
             "--format" => set(&mut format, name, parse_format(&text(value(name)?, name)?)?)?,
             "--length" => set(&mut length, name, parse_length(&text(value(name)?, name)?)?)?,
             "--label" => set(&mut label, name, parse_label(text(value(name)?, name)?)?)?,
@@ -293,12 +304,19 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, Failure> {
         }
     }
 
+    let length_given = length.is_some();
     let length = length.unwrap_or(DEFAULT_LENGTH);
     let source = source.unwrap_or(Source::Stdin);
     let mut positional = positional.into_iter();
     if verify {
         if format.is_some() || label.is_some() {
             return Err(Failure::failed("verify takes no --format and no --label"));
+        }
+        if !(1..=EmojiHash::MAX_LENGTH).contains(&length) {
+            return Err(Failure::failed(format!(
+                "verify needs a --length from 1 to {}, found {length}",
+                EmojiHash::MAX_LENGTH
+            )));
         }
         let (Some(fingerprint), None) = (positional.next(), positional.next()) else {
             return Err(Failure::failed(
@@ -321,6 +339,11 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, Failure> {
     if label.is_some() && format != Format::Randomart {
         return Err(Failure::failed(
             "--label applies only to --format randomart",
+        ));
+    }
+    if length_given && format == Format::Randomart {
+        return Err(Failure::failed(
+            "--length does not apply to --format randomart",
         ));
     }
     if length > MAX_PRINT_LENGTH {

@@ -198,15 +198,16 @@ impl<'a> Reader<'a> {
 }
 
 /// Parse the text of one vector: a single object and nothing after it.
+/// `source` names the text in a failure.
 ///
 /// # Panics
 ///
 /// Panics on any departure from the shape of a vector.
-pub fn parse(bytes: &[u8]) -> BTreeMap<String, Value> {
+pub fn parse(bytes: &[u8], source: &str) -> BTreeMap<String, Value> {
     let mut reader = Reader::new(bytes);
     let fields = reader.object();
     reader.skip_ws();
-    assert_eq!(reader.pos, bytes.len(), "trailing content in vector");
+    assert_eq!(reader.pos, bytes.len(), "trailing content in {source}");
     fields
 }
 
@@ -217,7 +218,7 @@ pub fn parse(bytes: &[u8]) -> BTreeMap<String, Value> {
 /// an assertion silently unexercised.
 pub fn read_vector(path: &Path, expected: &[&str]) -> BTreeMap<String, Value> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("reading {path:?}: {e}"));
-    let fields = parse(&bytes);
+    let fields = parse(&bytes, &format!("{path:?}"));
 
     let found: Vec<&str> = fields.keys().map(String::as_str).collect();
     let mut want: Vec<&str> = expected.to_vec();

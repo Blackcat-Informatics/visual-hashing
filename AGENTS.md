@@ -52,7 +52,7 @@ cargo test --locked --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
-cargo deny check
+cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo publish --locked --dry-run
 ```
