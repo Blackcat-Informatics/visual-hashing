@@ -43,6 +43,10 @@ body:
       options:
         - emojihash
         - randomart
+        - Mosaic
+        - QR code
+        - Command-line tool
+        - Specification
         - Conformance corpus
         - Documentation
         - Tooling / CI

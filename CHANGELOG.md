@@ -69,6 +69,14 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Fixed
 
+- Documents and comments that the code contradicts. The README said a shorter
+  fingerprint is not the beginning of a longer one; it is. `CONTRIBUTING.md`
+  told a contributor to regenerate vectors on a behavior change; existing
+  vectors never change. The README sample at the top names its input and is
+  asserted by a test. The licence notes, the issue and pull request templates
+  and the package description name what the repository holds. No output
+  changes.
+
 - `randomart` no longer overflows a visit counter on an input above 1 GiB,
   where a debug build panicked and a release build drew a wrapped count. The
   count saturates, as it does in the Python reference. No smaller input is

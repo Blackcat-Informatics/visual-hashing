@@ -114,8 +114,9 @@ Development and CI pull in the upstream
 its dependencies. Those are **dev-dependencies**: Cargo never builds them for
 consumers of this library, and they are not part of anything this project
 distributes. They are permissively licensed (`CC0-1.0 OR Apache-2.0 OR
-Apache-2.0 WITH LLVM-exception` for `blake3`, `BSD-2-Clause` for `arrayref`,
-`MIT OR Apache-2.0` for the rest), and `deny.toml` holds the list that CI
+Apache-2.0 WITH LLVM-exception` for `blake3`, `CC0-1.0 OR MIT-0 OR Apache-2.0`
+for `constant_time_eq`, `MIT OR Apache-2.0` for the rest), and `deny.toml` holds
+the list that CI
 enforces.
 
 `src/randomart.rs` implements the walk of OpenSSH's "Drunken Bishop" algorithm

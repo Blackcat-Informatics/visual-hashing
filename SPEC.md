@@ -9,14 +9,19 @@ This document states the emoji fingerprint and the randomart renderings of
 text. An implementation conforms to a rendering when it follows every rule stated
 for it here, the parsing and refusal rules included, and reproduces every file of
 that rendering's directories under `vectors/`. The vectors cover the renderings
-and not every refusal, so they are necessary and not sufficient.
+and not every refusal, and no vector holds the paired form, so they are necessary
+and not sufficient.
 
 The words "must" and "must not" state requirements. A byte is eight bits. Text is
 a sequence of Unicode scalar values, and a file or stream holds it as UTF-8. A
 line break is the single character U+000A, and no rendering ends with one.
 
-The mosaic and the QR code of a digest are stated in [README.md](README.md).
-Their vector files are described in [Vector files](#vector-files).
+This document does not specify the mosaic or the QR code of a digest.
+[README.md](README.md) states their derivation, geometry and QR parameters. It
+does not state the SVG text or the order in which a payload is refused; the
+Python reference `python/scripts/reference_visual_hashing.py`, the Rust source
+and the vectors state those. Their vector files are
+described in [Vector files](#vector-files).
 
 ## Emoji fingerprint
 
@@ -242,7 +247,8 @@ The three widths differ. This frame is fixed and does not change.
 
 ### Frame of `SshRandomart`
 
-`SshRandomart` writes what `ssh-keygen -lv` of OpenSSH prints. Its input is the
+`SshRandomart` writes the randomart that `ssh-keygen -lv` of OpenSSH prints
+below its fingerprint line. Its input is the
 digest of the key's fingerprint, the key type, the key size as a non-negative
 integer below 2 to the power 32, and the hash label. It walks the digest. All 11
 lines are 19 characters.
@@ -302,7 +308,7 @@ by hand.
 | `key_bits` | the key size |
 | `hash_label` | the hash label |
 | `art` | the output of `SshRandomart` |
-| `command` | the `ssh-keygen` command whose output `art` is, or an empty string |
+| `command` | the `ssh-keygen` command that printed `art` below its fingerprint line, or an empty string |
 | `public_key` | the public key line the command was run on, or an empty string |
 | `fingerprint` | the fingerprint the command printed, or an empty string |
 

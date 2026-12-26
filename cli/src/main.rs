@@ -26,7 +26,7 @@ visual-hash: print or check the visual fingerprint of some bytes
 USAGE
     visual-hash [--format FORMAT] [--length N] [--label TEXT] [INPUT]
     visual-hash verify [--length N] [INPUT] [--] FINGERPRINT
-    visual-hash --help
+    visual-hash --help | -h
     visual-hash --version
 
 INPUT
@@ -40,10 +40,11 @@ OPTIONS
     --length N        the number of symbols, 11 by default. Printing accepts
                       0 to 1024, and 0 prints one symbol. verify accepts 1 to 64.
                       It does not apply to --format randomart.
-    --label TEXT      the header label of --format randomart
+    --label TEXT      the header label of --format randomart; refused with
+                      another format and when it holds a control character
     --                end of the options; what follows is not read as one
 
-    --help and --version are whole invocations and take no other argument.
+    --help, -h and --version are whole invocations and take no other argument.
 
 FORMATS
     emoji       the emoji of the fingerprint, separated by spaces

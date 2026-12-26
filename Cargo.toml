@@ -3,7 +3,7 @@
 
 [package]
 name = "visual-hashing"
-description = "Human-friendly visual fingerprints for keys and checksums: a nameable 64-emoji BLAKE3 hash (emojihash) and OpenSSH-style drunken-bishop randomart"
+description = "Human-friendly visual fingerprints for keys and checksums: a nameable 64-emoji BLAKE3 hash (emojihash), OpenSSH randomart, a shape mosaic and a QR code of a digest"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.101.0"

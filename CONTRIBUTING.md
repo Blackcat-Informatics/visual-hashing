@@ -8,9 +8,10 @@ Thanks for your interest in `visual-hashing`.
 
 This repository contains the Rust library crate, the conformance vectors that
 pin its emojihash, randomart, mosaic and QR output, and the command-line tool
-`visual-hash` in `cli/`. Behavior changes must update the generated
-vectors and keep the Rust implementation byte-for-byte compatible with the
-reference data.
+`visual-hash` in `cli/`. An existing rendering keeps its output: its vectors
+do not change, and the Rust implementation stays byte-for-byte equal to them.
+A change to what a rendering draws is a new, separately named rendering with
+its own vector directory.
 
 Useful local checks:
 
@@ -41,8 +42,8 @@ test and no gate builds it; run it by name when a number is wanted:
 cargo run --release --locked --manifest-path measure/Cargo.toml
 ```
 
-The vector scripts live under `python/scripts/`. Regenerate vectors only when
-the public rendering contract intentionally changes, then review the JSON diff.
+The vector scripts live under `python/scripts/`. Run a script to add vectors or
+a new directory, then review the JSON diff: no existing vector file may change.
 
 `python/scripts/check_qr.py` compares the QR symbols with outside encoders and
 decoders. No gate runs it, because it needs programs the crate does not: run it
