@@ -6,10 +6,14 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 
 ## Purpose
 
-`visual-hashing` is one Rust crate. It renders bytes in forms that a person or a
+`visual-hashing` is a Rust library crate. It renders bytes in forms that a person or a
 scanner can compare: an emoji fingerprint (`src/emojihash.rs`), a randomart grid
 (`src/randomart.rs`), a shape mosaic (`src/mosaic.rs`) and a QR code of a digest
 (`src/qr.rs`). `src/blake3.rs` is the crate's own one-shot BLAKE3.
+
+`cli/` is a second package, `visual-hashing-cli`, with the binary
+`visual-hash`. It prints and checks fingerprints from a shell and uses the
+library and the standard library only.
 
 [README.md](README.md) states the contract of each rendering.
 [SPEC.md](SPEC.md) states the emoji fingerprint and the randomart renderings for
@@ -23,7 +27,8 @@ code.
 - **Frozen output.** An existing public item keeps its signature and its output,
   byte for byte. The vectors under `vectors/` pin every rendering, and
   `tests/conformance.rs` fails on any difference.
-- **No runtime dependency.** `[dependencies]` in `Cargo.toml` stays empty.
+- **No runtime dependency.** `[dependencies]` in `Cargo.toml` stays empty, and
+  `cli/Cargo.toml` names the library alone.
   `scripts/check-licenses.py` fails if a dependency appears. The upstream
   `blake3` crate is a development dependency only, the oracle of
   `tests/blake3_equivalence.rs`.
@@ -44,13 +49,13 @@ Run the checks that cover what you changed. These are the checks of
 `CONTRIBUTING.md` and of `.github/workflows/ci.yml`:
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test --locked
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
-cargo deny check
+cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo publish --locked --dry-run
 ```

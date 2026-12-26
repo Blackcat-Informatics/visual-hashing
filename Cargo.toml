@@ -37,6 +37,12 @@ include = [
     "examples/**",
 ]
 
+# The command-line tool is a second package, so that this one keeps no
+# dependency. `measure/` is run by name and belongs to no workspace.
+[workspace]
+members = ["cli"]
+exclude = ["measure"]
+
 [dev-dependencies]
 # Not a dependency of the library: the upstream implementation is kept as an
 # oracle so `tests/blake3_equivalence.rs` can prove that `src/blake3.rs` agrees

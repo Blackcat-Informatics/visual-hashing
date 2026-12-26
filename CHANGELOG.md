@@ -15,6 +15,13 @@ All notable changes to `visual-hashing` are recorded here.
   alphabet as a table of index, code point, emoji and label, and the shape of
   the vector files. No output changes.
 
+- `visual-hash`, a command-line tool in the second package
+  `visual-hashing-cli`. It prints the emoji, label, pair and randomart forms
+  and a JSON object for a file, standard input or hexadecimal bytes, and its
+  `verify` subcommand checks a fingerprint with the exit statuses 0 for a
+  match, 1 for a mismatch and 2 for text that does not parse. The library is
+  unchanged and keeps no dependency.
+
 - `SshRandomart`, the randomart that `ssh-keygen -lv` prints, byte for byte:
   the OpenSSH frame with the key type and size above and a hash label below,
   and `E` where a walk ends on its start square. A label that is not printable
