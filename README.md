@@ -363,8 +363,7 @@ lands on. Counts render through the OpenSSH character ramp `" .o+=*BOX@%&#/^"` (
 space for unvisited cells); the start and end squares are marked `S` and `E`.
 
 The walk and the ramp are those of OpenSSH. Three things differ from `ssh-keygen -lv`,
-so the output of `randomart` is not comparable with it. To compare with
-`ssh-keygen`, use `SshRandomart`, described below.
+so the output of `randomart` is not comparable with it:
 
 - **The input.** `ssh-keygen` walks a digest of the key. This crate walks the bytes it
   is given. Four moves per byte fill a 17×9 grid quickly, so pass a digest of at most
@@ -378,7 +377,8 @@ so the output of `randomart` is not comparable with it. To compare with
 - **A walk that ends where it began.** This crate marks that square `S`;
   `ssh-keygen` marks it `E`.
 
-All three are part of the frozen output and stay as they are.
+All three are part of the frozen output and stay as they are. To compare with
+`ssh-keygen`, use `SshRandomart`.
 
 **SshRandomart.** `SshRandomart` writes what `ssh-keygen -lv` prints, byte for byte:
 the same walk in the OpenSSH frame, 19 columns on every line, with the key type and
@@ -393,8 +393,19 @@ use visual_hashing::SshRandomart;
 
 let digest: Vec<u8> = (0u8..16).collect();
 let art = SshRandomart::new(&digest, "ED25519", 256, "SHA256")?;
-assert_eq!(art.to_string().lines().next(), Some("+--[ED25519 256]--+"));
-assert_eq!(art.to_string().lines().last(), Some("+----[SHA256]-----+"));
+let expected = "\
++--[ED25519 256]--+
+|EX+.o.           |
+|XO.  .           |
+|o..   .          |
+|       .         |
+|        S        |
+|                 |
+|                 |
+|                 |
+|                 |
++----[SHA256]-----+";
+assert_eq!(art.to_string(), expected);
 # Ok::<(), visual_hashing::LabelError>(())
 ```
 
@@ -407,10 +418,10 @@ characters, the upper border holds the type alone, so an Ed25519 certificate sho
 
 Vectors under `vectors/ssh-randomart` hold the output of `ssh-keygen -lv` from
 OpenSSH 10.6 for an Ed25519 key, an RSA key, a key whose walk ends on its start
-square, an Ed25519 certificate and a key with a long type name, with the public
-key, the fingerprint and the command beside each. The other vectors there pin the
-limits of the border texts, which follow the OpenSSH source and were not observed
-from `ssh-keygen`.
+square, two certificates and a key with a long type name, with the public key,
+the fingerprint and the command beside each. The other vectors there pin an
+empty digest and the limits of the border texts. Those limits follow the OpenSSH
+source and were not observed from `ssh-keygen`.
 
 **mosaic.** The symbols are the first 16 bytes of the BLAKE3 extendable output of
 the domain `visual-hashing/mosaic/1` and a zero byte, followed by the 32 digest

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 """Regenerate the ssh-randomart conformance vectors.
 
-Five vectors are output of `ssh-keygen -lv` from OpenSSH 10.6, recorded below
+Six vectors are output of `ssh-keygen -lv` from OpenSSH 10.6, recorded below
 with the public key each was taken from. To take the output again, write the
 public key line to a file and run the command of the vector on it. The digest
 that the art walks is the one in the fingerprint that the command prints: the
@@ -11,8 +11,9 @@ certificate the SHA-256 of the blob of the key it certifies. A vector is
 written only if the reference reproduces the recorded art.
 
 The other vectors have no `ssh-keygen` output. They pin what the reference does
-at the limits of the border text, which follow `fingerprint_randomart` in the
-OpenSSH source file `sshkey.c`. Reproducible from the repository root:
+with an empty digest and at the limits of the border text, which follow
+`fingerprint_randomart` in the OpenSSH source file `sshkey.c`. Reproducible from
+the repository root:
 
     python python/scripts/gen_ssh_randomart_vectors.py
     git diff --exit-code vectors/ssh-randomart
@@ -120,6 +121,28 @@ _RECORDED = [
         True,
         "+-[ED25519-CERT]--+\n" + _ED25519_ROWS + "+----[SHA256]-----+",
     ),
+    # The type and the size fill the border text exactly.
+    _Recorded(
+        "ecdsa-521-cert",
+        "ecdsa-sha2-nistp521-cert-v01@openssh.com AAAAKGVjZHNhLXNoYTItbmlzdHA1MjEtY2VydC12MDFAb3BlbnNzaC5jb20AAAAgiQNuHunpTNYTZWLAT5uAgxj3hNVymgmv6Uo4I5Cyqf8AAAAIbmlzdHA1MjEAAACFBACOHwtGQ944GbYKX1K1EJOUxbfelHKfn5XMSt+YDKB404YKEQZPo0YHnV+i2Mio5eCtDFwlPlhGmfj1bC9io/laAgAVzjCbhQak2Fyqo+gw9hLH1+ACaastYAbYCqtLPD04RUoq0QhbNvbhFwgZEVvD5dgtHUaVXe7DGMnCNplxD/XaXAAAAAAAAAAAAAAAAQAAAAZ2ZWN0b3IAAAAAAAAAAAAAAAD//////////wAAAAAAAACCAAAAFXBlcm1pdC1YMTEtZm9yd2FyZGluZwAAAAAAAAAXcGVybWl0LWFnZW50LWZvcndhcmRpbmcAAAAAAAAAFnBlcm1pdC1wb3J0LWZvcndhcmRpbmcAAAAAAAAACnBlcm1pdC1wdHkAAAAAAAAADnBlcm1pdC11c2VyLXJjAAAAAAAAAAAAAAAzAAAAC3NzaC1lZDI1NTE5AAAAIBApWJl7W/KqVNA9TvnWFssyoOnDzthvG0UmJBvVnULHAAAAUwAAAAtzc2gtZWQyNTUxOQAAAECvUpHLIM4u5QwX4d3cpsAHe5QpfKhMFIXEwvp9OfAs6L7vRRaKIoQgIuGPspRsthHNbFoXkXwg3HF89E+PlCkC",
+        "ECDSA-CERT",
+        521,
+        "SHA256:mBHiwysPQibnOO3Z6JIP35kCTBfZM92N2T5TbEnqwH0",
+        True,
+        (
+            "+[ECDSA-CERT 521]-+\n"
+            "|    + o . = o..  |\n"
+            "|   = = o.+.o.=   |\n"
+            "|.o. = +  o.ooE   |\n"
+            "|+* . o +  o+.    |\n"
+            "|* * . o S  .o    |\n"
+            "|.= B             |\n"
+            "|.o+ o            |\n"
+            "|o+.. o           |\n"
+            "| o+.+            |\n"
+            "+----[SHA256]-----+"
+        ),
+    ),
     # The type alone in its brackets is longer than the border text, which is
     # cut and loses the closing bracket.
     _Recorded(
@@ -150,9 +173,8 @@ _SEQ16 = bytes(range(16))
 # (name, digest, key type, key size, hash label): border texts that
 # `ssh-keygen` was not observed to write.
 _REFERENCE = [
-    # The type and the size fill the border text exactly.
-    ("title-16", _SEQ16, "ECDSA-CERT", 521, "SHA256"),
-    # One character more is still written with its size, and is cut.
+    # One character more than fills the border text is still written with its
+    # size, and is cut.
     ("title-17", _SEQ16, "ED25519-SK", 4096, "SHA256"),
     # One more again leaves the type alone.
     ("title-18", _SEQ16, "ED25519-SK", 16384, "SHA256"),

@@ -314,9 +314,9 @@ fn randomart_vectors() {
 }
 
 /// WIRE LAW: the OpenSSH-exact rendering equals recorded `ssh-keygen -lv`
-/// output for an Ed25519 key, an RSA key and a key whose walk ends on its
-/// start square, and the frozen art for labels that fill, exceed and leave
-/// empty the label field.
+/// output for an Ed25519 key, an RSA key, a key whose walk ends on its start
+/// square, two certificates and a key with a long type name, and the frozen
+/// art for an empty digest and for border texts at their limits.
 #[test]
 fn ssh_randomart_vectors() {
     let paths = vector_files("ssh-randomart");
@@ -366,7 +366,7 @@ fn ssh_randomart_vectors() {
         }
     }
     assert!(paths.len() >= 13, "expected ssh-randomart vectors");
-    assert!(recorded >= 5, "expected recorded ssh-keygen output");
+    assert!(recorded >= 6, "expected recorded ssh-keygen output");
     assert_eq!(ends_on_start, 1, "one recorded walk ends on its start");
 }
 

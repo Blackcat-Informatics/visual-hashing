@@ -240,6 +240,7 @@ fn printable(label: &str, field: LabelField) -> Result<(), LabelError> {
 
 /// A label of an [`SshRandomart`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LabelField {
     /// The key type, in the upper border.
     KeyType,
