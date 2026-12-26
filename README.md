@@ -539,7 +539,7 @@ a `Response` or a promise of one, which the server sends with the media type
 | `emojihashPairs(data, length)` | the text of `EmojiHash::paired`; `length` is 1 to 64 |
 | `emojiIndices(data, length)` | the symbols, as a `Uint8Array` |
 | `parseFingerprint(text)` | the symbols of a fingerprint written as emoji or as names |
-| `fingerprintMatches(data, text, length)` | whether the text is the fingerprint of `length` symbols of `data`; a text of another length, such as a correct prefix, does not match |
+| `fingerprintMatches(data, text, length)` | whether the text is the fingerprint of `length` symbols of `data`; a text of another length, such as a correct prefix, does not match; `length` is 1 to 64 |
 | `randomart(data, label)` | the text of `randomart` |
 | `sshRandomart(digest, keyType, keyBits, hashLabel)` | the text of `SshRandomart` |
 | `mosaicSymbols(digest)`, `mosaicSvg(digest, description)`, `mosaicSvgFromSymbols(symbols, description)` | the 16 symbol bytes and the SVG text of the mosaic |
@@ -548,7 +548,8 @@ a `Response` or a promise of one, which the server sends with the media type
 | `parseQrPayload(payload)` | the 32 digest bytes of a scanned payload |
 
 Bytes are a `Uint8Array`, an `ArrayBuffer` or a view of one. `length` is 11
-when it is left out and at most 1024, as in the command-line tool. One input is
+when it is left out and, where the table states no other range, at most 1024,
+as in the command-line tool. One input is
 at most 256 MiB. A call that the module refuses throws a `VisualHashingError`:
 its `code` names the reason, such as `fingerprint-unknown-symbol` or
 `wrong-length`, its `message` states the reason in English, and its `detail` is

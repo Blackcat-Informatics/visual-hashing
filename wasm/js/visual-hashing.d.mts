@@ -76,7 +76,9 @@ export interface QrSvgOptions {
  * A function throws `TypeError` or `RangeError` for an argument of the wrong
  * type or range, and `VisualHashingError` when the module refuses the call.
  * A string is passed as UTF-8, so a lone surrogate becomes U+FFFD, and its
- * UTF-8 form is at most 268435456 bytes. A returned array is a copy.
+ * UTF-8 form is at most 268435456 bytes. A returned array is a copy. A text
+ * result longer than the longest string of the host throws the error of the
+ * host, and the module stays usable.
  */
 export interface VisualHashing {
   /** The conventional fingerprint length, 11. */

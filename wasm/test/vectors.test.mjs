@@ -119,8 +119,8 @@ test("a fingerprint read back by a person is checked", async () => {
 
   // A returned array is a copy: the next call does not change it.
   const parsed = vh.parseFingerprint("peach scorpion");
-  assert.deepEqual(Array.from(vh.emojiIndices(Uint8Array.of(9), 2)).length, 2);
-  assert.deepEqual(parsed, vh.emojiIndices(key, 2));
+  assert.notDeepEqual(Array.from(vh.parseFingerprint("crab owl")), [60, 48]);
+  assert.deepEqual(Array.from(parsed), [60, 48]);
 
   // Bytes are read from a view at its own offset, and from a buffer.
   const padded = Uint8Array.of(9, 0, 1, 2, 3, 9);
