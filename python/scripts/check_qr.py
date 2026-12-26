@@ -284,6 +284,8 @@ def main() -> int:
     arguments = parser.parse_args()
     if not arguments.card.is_file():
         parser.error(f"{arguments.card} is not a file; build it with `cargo build --example qr_card`")
+    # A bare name would be looked up on the path; run the file that was named.
+    arguments.card = arguments.card.resolve()
     missing = [tool for tool in TOOLS if shutil.which(tool) is None]
     if missing:
         parser.error(f"these programs are not on the path: {', '.join(missing)}")
