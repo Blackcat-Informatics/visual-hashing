@@ -10,6 +10,12 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- More frozen vectors, for implementations in other languages. emojihash
+  gains lengths 0, 1, 6, 43 and 65 and an input longer than one BLAKE3 chunk.
+  randomart gains a walk that passes the top of the character ramp, a walk
+  that ends on its start square, and labels of 14 and of 15 characters. No
+  existing vector changes.
+
 - `DigestQr`, a 32-byte digest as a standard QR code for an exact check by a
   scanner. The payload is `B3ID`, a version byte and the digest; the symbol is
   version 4 at level Q in byte mode with the standard mask of lowest penalty.

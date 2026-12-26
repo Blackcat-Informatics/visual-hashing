@@ -19,32 +19,43 @@ from reference_visual_hashing import emoji_indices, emojihash, emojihash_labels
 
 VECTORS_DIR = Path(__file__).resolve().parents[2] / "vectors" / "emojihash"
 
-# (name, data-hex). The empty input and a 32-byte key are the load-bearing ones.
+_SEQ32 = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+# (name, data-hex, length). The empty input and a 32-byte key are the
+# load-bearing ones. The lengths bound the contract: 0 is treated as 1, 43
+# covers a whole 256-bit digest, and 65 is above the limit of the typed value,
+# which the functions that return text do not have. The last input is longer
+# than one BLAKE3 chunk of 1024 bytes.
 _CASES = [
-    ("empty", ""),
-    ("ascii-gts", "677473"),
-    ("seq32", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"),
-    ("zeros32", "00" * 32),
+    ("empty", "", 11),
+    ("ascii-gts", "677473", 11),
+    ("seq32", _SEQ32, 11),
+    ("zeros32", "00" * 32, 11),
+    ("seq32-length-0", _SEQ32, 0),
+    ("seq32-length-1", _SEQ32, 1),
+    ("seq32-length-6", _SEQ32, 6),
+    ("seq32-length-43", _SEQ32, 43),
+    ("seq32-length-65", _SEQ32, 65),
+    ("two-chunks-1025", bytes(i % 251 for i in range(1025)).hex(), 11),
 ]
-_LENGTH = 11
 
 
 def main() -> None:
     VECTORS_DIR.mkdir(parents=True, exist_ok=True)
-    for name, data_hex in _CASES:
+    for name, data_hex, length in _CASES:
         data = bytes.fromhex(data_hex)
         case = {
             "data": data_hex,
-            "length": _LENGTH,
-            "indices": emoji_indices(data, _LENGTH),
-            "emoji": emojihash(data, _LENGTH),
-            "labels": emojihash_labels(data, _LENGTH),
+            "length": length,
+            "indices": emoji_indices(data, length),
+            "emoji": emojihash(data, length),
+            "labels": emojihash_labels(data, length),
         }
         (VECTORS_DIR / f"{name}.json").write_text(
             json.dumps(case, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-    print(f"wrote {len(_CASES)} emojihash vectors to {VECTORS_DIR}")
+    print(f"{len(_CASES)} emojihash vectors written to {VECTORS_DIR}")
 
 
 if __name__ == "__main__":

@@ -28,6 +28,14 @@ _CASES = [
     ("seq32", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", ""),
     ("zeros32", "00" * 32, ""),
     ("labeled-ed25519", "000102030405060708090a0b0c0d0e0f", "ED25519 256"),
+    # Eight zero bytes hold the walk in the top-left corner for 32 moves, past
+    # the top of the character ramp; the last byte walks away from it.
+    ("ramp-top", "00" * 8 + "ff", ""),
+    # Up-left, down-right, up-left, down-right: the walk ends where it began.
+    ("ends-on-start", "cc", ""),
+    # A label that fills the 14-character field, and one that is longer.
+    ("label-14", "000102030405060708090a0b0c0d0e0f", "ED25519 SHA256"),
+    ("label-15", "000102030405060708090a0b0c0d0e0f", "RSA 4096 SHA256"),
 ]
 
 
@@ -44,7 +52,7 @@ def main() -> None:
             json.dumps(case, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-    print(f"wrote {len(_CASES)} randomart vectors to {VECTORS_DIR}")
+    print(f"{len(_CASES)} randomart vectors written to {VECTORS_DIR}")
 
 
 if __name__ == "__main__":
