@@ -6,8 +6,10 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 
 This document states the emoji fingerprint and the randomart renderings of
 `visual-hashing` so that an implementation in any language can produce the same
-text. The files under `vectors/` are the test of an implementation: it conforms
-when it reproduces every one of them.
+text. An implementation conforms to a rendering when it follows every rule stated
+for it here, the parsing and refusal rules included, and reproduces every file of
+that rendering's directories under `vectors/`. The vectors cover the renderings
+and not every refusal, so they are necessary and not sufficient.
 
 The words "must" and "must not" state requirements. A byte is eight bits. Text is
 a sequence of Unicode scalar values, and a file or stream holds it as UTF-8. A
@@ -38,8 +40,9 @@ The BLAKE3 output is a stream, so the symbols of a shorter fingerprint are the
 first symbols of a longer one for the same data. A fingerprint of `n` symbols
 carries `6 × n` bits. The conventional length is 11 symbols, 66 bits.
 
-These functions accept any length. The typed value `EmojiHash` holds 1 to 64
-symbols and refuses a length of 0 and a length above 64.
+The steps above accept any length, as the functions `emoji_indices`, `emojihash`
+and `emojihash_labels` of the Rust crate do. Its typed value `EmojiHash` holds 1
+to 64 symbols and refuses a length of 0 and a length above 64.
 
 ### Text forms
 
@@ -159,7 +162,9 @@ A later symbol in the other form makes parsing fail, so the paired form fails.
 The Rust implementation names four faults: no symbol; more than 64 symbols; mixed
 forms; and an unknown symbol, with the byte offset in the UTF-8 text of the
 character or word that is not in the alphabet. A character or word that is not in
-the alphabet is reported as unknown, whichever form the text has.
+the alphabet is reported as unknown, whichever form the text has. For each symbol
+the form is judged before the count, so a 65th symbol in the other form is
+reported as mixed forms.
 
 **What parsing does not prove.** A label of the alphabet that is the wrong label
 parses. Only the comparison of two fingerprints finds it.
@@ -251,7 +256,7 @@ The body lines are as in the frame of `randomart`. Each of the two borders is
 
 A key type or hash label must hold only the characters U+0020 to U+007E. The
 Rust implementation refuses any other, and names the label and the byte offset
-of the first such character.
+of the first such character. It judges the key type before the hash label.
 
 ## Vector files
 
