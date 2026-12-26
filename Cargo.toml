@@ -37,10 +37,11 @@ include = [
     "examples/**",
 ]
 
-# The command-line tool is a second package, so that this one keeps no
-# dependency. `measure/` is run by name and belongs to no workspace.
+# The command-line tool and the WebAssembly module are packages of their own, so
+# that this one keeps no dependency. `measure/` is run by name and belongs to no
+# workspace.
 [workspace]
-members = ["cli"]
+members = ["cli", "wasm"]
 exclude = ["measure"]
 
 [dev-dependencies]

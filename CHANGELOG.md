@@ -10,6 +10,11 @@ All notable changes to `visual-hashing` are recorded here.
 
 ### Added
 
+- `visual-hashing-wasm` in `wasm/`: the renderings and the fingerprint check as
+  a WebAssembly module with a JavaScript wrapper and its type declarations.
+  The exports are written by hand over the module's memory, the package
+  depends on the library alone, and a test runs every vector through the built
+  module. It is not published to a package registry.
 - `SPEC.md`, a specification of the emoji fingerprint, its parsing and the
   randomart renderings for implementations in other languages, with the
   alphabet as a table of index, code point, emoji and label, and the shape of
