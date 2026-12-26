@@ -55,6 +55,7 @@ export type ErrorCode =
  * of the Rust error, or of the module for a limit of its own.
  */
 export class VisualHashingError extends Error {
+  constructor(code: ErrorCode, message: string, detail: number);
   readonly name: "VisualHashingError";
   readonly code: ErrorCode;
   /** The number that `code` documents, or 0. */
