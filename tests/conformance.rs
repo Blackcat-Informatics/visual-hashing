@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::fmt::Write as _;
 
 use visual_hashing::{
-    emoji_indices, emojihash, emojihash_labels, randomart, EmojiHash, Glyph, Mosaic, ParseError,
-    Randomart,
+    emoji_indices, emojihash, emojihash_labels, randomart, DigestQr, EmojiHash, Glyph, Mosaic,
+    ParseError, PayloadError, Randomart,
 };
 
 fn vectors_dir(kind: &str) -> PathBuf {
@@ -439,6 +439,124 @@ fn mosaic_svg_reports_a_full_sink() {
         room: whole.len() - 1,
     };
     assert!(write!(short, "{}", mosaic.svg()).is_err());
+    assert!(whole.starts_with(&short.text));
+    assert!(short.text.len() < whole.len());
+}
+
+fn digest_of(hex: &str) -> [u8; 32] {
+    unhex(hex).try_into().expect("32 digest bytes")
+}
+
+/// The modules of a symbol as 33 lines of `0` and `1`.
+fn modules_of(qr: &DigestQr) -> String {
+    let rows: Vec<String> = (0..DigestQr::SIZE)
+        .map(|row| {
+            (0..DigestQr::SIZE)
+                .map(|column| match qr.module(row, column) {
+                    Some(true) => '1',
+                    Some(false) => '0',
+                    None => panic!("module ({row}, {column}) lies inside the symbol"),
+                })
+                .collect()
+        })
+        .collect();
+    rows.join("\n")
+}
+
+/// WIRE LAW: a digest maps to the frozen payload, mask, module matrix and SVG,
+/// and the payload parses back to the digest. The all-zero and all-one
+/// digests, a digest of alternating zero and high bytes, and a digest for each
+/// of the eight masks are in the corpus.
+#[test]
+fn qr_vectors() {
+    let paths = vector_files("qr");
+    let mut masks = std::collections::BTreeSet::new();
+    for path in &paths {
+        let v = read_vector(path, &["digest", "mask", "modules", "payload", "svg"]);
+        let digest = digest_of(v["digest"].str());
+        let qr = DigestQr::new(&digest);
+        assert_eq!(qr.payload()[..], unhex(v["payload"].str()), "{path:?}");
+        assert_eq!(u64::from(qr.mask()), v["mask"].uint(), "{path:?}");
+        assert_eq!(modules_of(&qr), v["modules"].str(), "{path:?}");
+        assert_eq!(qr.svg().to_string(), v["svg"].str(), "{path:?}");
+        assert_eq!(
+            DigestQr::parse_payload(qr.payload()),
+            Ok(digest),
+            "{path:?}"
+        );
+        masks.insert(qr.mask());
+    }
+    assert_eq!(
+        masks.into_iter().collect::<Vec<_>>(),
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        "the corpus must draw every mask"
+    );
+}
+
+/// WIRE LAW: the scale sets the size attributes and the captions are escaped
+/// and drawn below the symbol; neither changes a module.
+#[test]
+fn qr_svg_vectors() {
+    let paths = vector_files("qr-svg");
+    for path in &paths {
+        let v = read_vector(
+            path,
+            &[
+                "caption0", "caption1", "caption2", "captions", "digest", "scale", "svg",
+            ],
+        );
+        let qr = DigestQr::new(&digest_of(v["digest"].str()));
+        let lines = [
+            v["caption0"].str(),
+            v["caption1"].str(),
+            v["caption2"].str(),
+        ];
+        let count = usize::try_from(v["captions"].uint()).expect("a caption count");
+        let scale = u16::try_from(v["scale"].uint()).expect("a scale");
+        let svg = qr.svg().scaled(scale).captioned(&lines[..count]);
+        assert_eq!(svg.to_string(), v["svg"].str(), "{path:?}");
+    }
+    assert!(paths.len() >= 3, "expected QR SVG vectors");
+}
+
+/// WIRE LAW: the payload parser returns the digest of an exact version 1
+/// payload and names why it refuses anything else, including what a
+/// text-oriented scanner makes of a payload.
+#[test]
+fn qr_payload_vectors() {
+    let paths = vector_files("qr-payload");
+    let mut results = std::collections::BTreeSet::new();
+    for path in &paths {
+        let v = read_vector(path, &["digest", "payload", "result"]);
+        let payload = unhex(v["payload"].str());
+        let expected = match v["result"].str() {
+            "digest" => Ok(digest_of(v["digest"].str())),
+            "wrong-magic" => Err(PayloadError::WrongMagic),
+            "unsupported-version" => Err(PayloadError::UnsupportedVersion { found: payload[4] }),
+            "wrong-length" => Err(PayloadError::WrongLength {
+                found: payload.len(),
+            }),
+            other => panic!("unknown result {other:?} in {path:?}"),
+        };
+        assert_eq!(DigestQr::parse_payload(&payload), expected, "{path:?}");
+        results.insert(v["result"].str().to_owned());
+    }
+    assert_eq!(results.len(), 4, "the corpus must cover every result");
+}
+
+/// FAILURE PATH: a caller's sink that runs out of room ends the rendering of
+/// a captioned symbol with an error and holds a prefix of the document.
+#[test]
+fn qr_svg_reports_a_full_sink() {
+    let qr = DigestQr::new(&[0x5a; 32]);
+    let svg = qr.svg().scaled(4).captioned(&["a <label>"]);
+    let whole = svg.to_string();
+
+    let mut short = Limited {
+        text: String::new(),
+        room: whole.len() - 1,
+    };
+    assert!(write!(short, "{svg}").is_err());
     assert!(whole.starts_with(&short.text));
     assert!(short.text.len() < whole.len());
 }

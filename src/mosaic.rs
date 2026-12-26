@@ -191,24 +191,6 @@ impl<'a> MosaicSvg<'a> {
     }
 }
 
-/// Write `text` as XML character data.
-fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
-    for ch in text.chars() {
-        match ch {
-            '&' => f.write_str("&amp;")?,
-            '<' => f.write_str("&lt;")?,
-            '>' => f.write_str("&gt;")?,
-            '\r' => f.write_str("&#13;")?,
-            '\t' | '\n' => fmt::Write::write_char(f, ch)?,
-            ch if ch.is_control() || matches!(ch, '\u{fffe}' | '\u{ffff}') => {
-                fmt::Write::write_char(f, '\u{fffd}')?;
-            }
-            ch => fmt::Write::write_char(f, ch)?,
-        }
-    }
-    Ok(())
-}
-
 impl fmt::Display for MosaicSvg<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
@@ -217,7 +199,7 @@ shape-rendering=\"crispEdges\"><title>Mosaic fingerprint</title>",
         )?;
         if let Some(description) = self.description {
             f.write_str("<desc>")?;
-            write_escaped(f, description)?;
+            crate::xml::write_text(f, description)?;
             f.write_str("</desc>")?;
         }
         f.write_str(SVG_HEAD)?;

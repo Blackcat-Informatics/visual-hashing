@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
+# SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
+# For python/scripts/check_qr.py, on top of requirements.txt.
+pillow>=10
+qrcodegen>=1.8
+zxing-cpp>=2.2

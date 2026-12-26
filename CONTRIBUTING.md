@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 Thanks for your interest in `visual-hashing`.
 
 This repository contains one Rust crate plus the conformance vectors that pin
-its emojihash, randomart and mosaic output. Behavior changes must update the generated
+its emojihash, randomart, mosaic and QR output. Behavior changes must update the generated
 vectors and keep the Rust implementation byte-for-byte compatible with the
 reference data.
 
@@ -42,6 +42,10 @@ cargo run --release --locked --manifest-path measure/Cargo.toml
 
 The vector scripts live under `python/scripts/`. Regenerate vectors only when
 the public rendering contract intentionally changes, then review the JSON diff.
+
+`python/scripts/check_qr.py` compares the QR symbols with outside encoders and
+decoders. No gate runs it, because it needs programs the crate does not: run it
+after a change to `src/qr.rs`, as its header describes, and record what it prints.
 
 ## Contributor License Agreement
 

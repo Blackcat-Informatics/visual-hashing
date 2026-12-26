@@ -25,7 +25,12 @@ For a surface that shows pictures there is a third rendering:
 - **mosaic** — a 32-byte digest drawn as an 8×8 grid of black and white shapes in
   SVG. It needs no font and no colour, so it does not depend on the platform.
 
-All three are pure, deterministic, byte-for-byte stable functions of the input. An emoji
+For a scanner there is a fourth, which carries the digest itself:
+
+- **QR code** — a 32-byte digest as a standard QR code with every parameter fixed.
+  A scanner recovers all 256 bits, and the caller compares them exactly.
+
+All four are pure, deterministic, byte-for-byte stable functions of the input. An emoji
 fingerprint that a person typed or read back can be parsed and compared with the
 fingerprint of the bytes it should describe.
 
@@ -221,6 +226,76 @@ exact renderings and is not a measure of how reliably a person tells two apart. 
 sheet gives no evidence that a mosaic is easier to compare than the emoji. A match by
 eye does not prove that two identities are equal: compare the full digests.
 
+### QR code of a digest
+
+`DigestQr` encodes a 32-byte digest as a QR code, for a check by a scanner in place
+of a comparison by eye. It is an encoding and not another hash: the symbol carries
+the four bytes `B3ID`, the version byte `0x01` and the 32 digest bytes in their own
+order, 37 bytes in all. Pass the digest bytes themselves. A caller that holds an
+identity as words, a prefix or an alias resolves it to the full digest first and
+rejects one it cannot resolve, so that every spelling of one identity gives one
+symbol.
+
+```rust
+use visual_hashing::{DigestQr, PayloadError};
+
+let digest = [0x5a; 32];
+let qr = DigestQr::new(&digest);
+
+// 33 by 33 modules, read by row and column from the top left; `true` is dark.
+assert_eq!(DigestQr::SIZE, 33);
+assert_eq!(qr.module(0, 0), Some(true));
+
+// A card: 4 pixels for each module, with the identity below the symbol.
+let identity = "5a".repeat(32);
+let (upper, lower) = identity.split_at(32);
+let card = qr.svg().scaled(4).captioned(&[upper, lower]).to_string();
+assert!(card.starts_with(
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 48\" width=\"164\" height=\"192\""
+));
+
+// A scanner returns the payload bytes. Parse them strictly, then compare the
+// whole digest with the one you expect.
+let scanned: &[u8] = qr.payload();
+assert_eq!(DigestQr::parse_payload(scanned), Ok(digest));
+assert_eq!(
+    DigestQr::parse_payload(b"B3ID\x02"),
+    Err(PayloadError::UnsupportedVersion { found: 2 })
+);
+```
+
+The payload is bytes and not text. Read a card with a QR decoder that returns the
+raw payload bytes; a camera application that shows text is not that interface. Text
+handling can drop a zero byte or substitute a character. `parse_payload` refuses the
+result where its length or header changed, and a substitution that keeps both comes
+back as another digest, which only the comparison of the whole digest catches. The
+example program draws a card
+and checks a scan, here with `rsvg-convert` and ZBar:
+
+```bash
+digest=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+cargo run --example qr_card -- svg $digest > card.svg
+rsvg-convert card.svg -o card.png
+zbarimg --quiet --raw --oneshot -Sbinary card.png \
+    | cargo run --example qr_card -- check $digest
+```
+
+`check` exits with status 0 when the scanned digest equals the expected one, 1 when
+the card carries another digest, and 2 when the bytes are not a payload.
+
+The SVG is 41 units wide, one unit for each module: the symbol and a quiet zone of
+four modules on every side, black on an explicit white background. Give every module
+the same whole number of pixels, at least four; `scaled(4)` sets a width of 164
+pixels. `captioned` writes lines of text below the quiet zone, in a strip that makes
+the picture taller. The captions are escaped, use the viewer's `monospace` font, and
+change no module. The symbol and its quiet zone are painted after the text, so a
+glyph that reaches above the strip is covered. About 32 characters fit on a line.
+
+A scan shows that a card carries a digest. It does not show that the digest is the
+right one or that any content matches it: comparing the whole digest, and verifying
+content against it, stay with the caller. The error correction of the symbol repairs
+damage and authenticates nothing.
+
 ### Choosing a length
 
 Each symbol carries six bits. A person compares a short fingerprint more reliably, and
@@ -264,6 +339,9 @@ The three emoji functions treat a `length` of zero as one.
 | `Mosaic` | a 32-byte digest as an 8×8 grid of two-bit glyphs: `from_digest`, `from_symbols`, `symbols()`, `glyph(row, column)`, `svg()` |
 | `MosaicSvg` | the SVG text of a mosaic: `Display`, `described(text)` |
 | `Glyph` | the four cell glyphs: `Empty`, `Solid`, `LeftHalf`, `TopHalf` |
+| `DigestQr` | a 32-byte digest as a version 4, level Q QR code: `new`, `payload()`, `mask()`, `module(row, column)`, `parse_payload(bytes)`, `svg()` |
+| `DigestQrSvg` | the SVG text of the symbol: `Display`, `scaled(pixels)`, `captioned(lines)` |
+| `PayloadError` | why scanned bytes are not a payload: wrong magic, unsupported version or wrong length |
 
 `EMOJI`, `LABELS`, and `ALPHABET_SIZE` expose the 64-entry alphabet directly, in case
 you want to render it yourself. `DEFAULT_LENGTH` is the conventional 11 symbols.
@@ -330,11 +408,94 @@ growths of a `String` sink: writing the SVG into an empty `String` grows it 4 ti
 and into a `String` with room, or into a buffer on the stack, 0 times. Writing the
 emoji text into an empty `String` grows it 4 times and the randomart text 5 times.
 
+**QR code.** The symbol is a QR Code Model 2 symbol as ISO/IEC 18004 defines it, with
+nothing chosen at run time but the mask: version 4, which is 33 by 33 modules;
+error-correction level Q; and one byte-mode segment that holds the 37 payload bytes.
+Version 4 at level Q holds 46 bytes in byte mode, and version 3 holds 32. The finder,
+separator, timing and alignment patterns, the dark module, the format bits and the
+Reed-Solomon codewords are the standard ones: two blocks of 24 data and 26
+error-correction codewords.
+
+Each of the eight standard masks is applied and scored by the standard penalty rule,
+and the lowest score wins, with the lowest mask index among equal scores. Encoders
+differ in how they read the rule for patterns that resemble a finder pattern. This
+crate counts a dark-light-dark-light-dark sequence in the ratio 1:1:3:1:1, of any
+unit width, once for each side on which the light run is at least four units wide
+while the other is at least one unit wide, and treats the border of the symbol as
+light. That is the reading of the
+[QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library),
+and the vectors pin the result.
+
+`python/scripts/check_qr.py` compares the symbols with programs this project did not
+write. For the 13 vector digests and 300 others:
+
+- The Rust symbol and the Python reference equal the symbol of the `qrcodegen`
+  package, which is that library, with the same version, level, segment and mask
+  policy: the mask and every module, for 313 of 313 digests.
+- The codewords equal those of `qrencode` 4.1.1 for all 313. `qrencode` scores masks
+  differently and chose the same mask for 178 of 313; where it did, the whole symbol is
+  equal.
+
+The cards of the 13 vector digests, drawn by the example and turned into images by
+`rsvg-convert` 2.63.5, were read by ZBar 0.23.95 and by ZXing-C++ through the `zxing-cpp` package 3.2.2. A read counts
+only if it returns the exact 37 bytes. No read returned other bytes.
+
+| Image | ZBar | ZXing-C++ |
+| --- | --- | --- |
+| 1 pixel for each module, unchanged | 4 of 13 | 13 of 13 |
+| 2 pixels for each module, unchanged | 13 of 13 | 13 of 13 |
+| 3 pixels for each module, unchanged | 13 of 13 | 13 of 13 |
+| 4 pixels for each module, unchanged | 13 of 13 | 13 of 13 |
+| 4 pixels: grey on grey, levels 35% and 65% | 13 of 13 | 13 of 13 |
+| 4 pixels: grey on grey, levels 45% and 55% | 13 of 13 | 13 of 13 |
+| 4 pixels: colours inverted | 0 of 13 | 13 of 13 |
+| 4 pixels: Gaussian blur, sigma 1.5 pixels | 13 of 13 | 13 of 13 |
+| 4 pixels: Gaussian blur, sigma 2.5 pixels | 0 of 13 | 0 of 13 |
+| 4 pixels: JPEG at quality 5 | 13 of 13 | 13 of 13 |
+| 4 pixels: rotated 30 degrees on white | 13 of 13 | 13 of 13 |
+| 4 pixels: white square at the centre, 6 by 6 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square at the centre, 6 by 6 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square at the centre, 9 by 9 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square near the centre, 12 by 12 modules | 8 of 13 | 8 of 13 |
+| 4 pixels: black stroke 2 modules wide, from module (0, 8) to module (25, 32) | 13 of 13 | 13 of 13 |
+| 4 pixels: black stroke 2 modules wide, corner to corner of the symbol | 13 of 13 | 0 of 13 |
+| 4 pixels: quiet zone cut off | 13 of 13 | 13 of 13 |
+
+Each square covers modules around the centre of the symbol, and each stroke is drawn
+between the named modules, given as row and column; where damage falls decides the
+result. Both decoders also read the SVG vectors with captions, one of which stacks
+marks far above its line. The quiet zone is part of the documented card, although
+both decoders read these clean images without it. Four pixels for each module is the
+documented minimum because the damaged and low-contrast images were made only at
+that scale; the readings at smaller scales are of unchanged images. The table states
+what these two decoders did with these images. It is not a promise that a given
+share of any damage is corrected.
+
+Encoding uses fixed-size values on the stack and calls no allocator. Its working
+arrays are 1657 bytes: the payload, the data codewords, the two division buffers
+and their remainders, the interleaved codewords, the data modules by rows and by columns, one candidate
+symbol by rows and by columns, and the best candidate. The stack frame the compiler
+makes of them was not measured. The crate holds three kinds of table that are
+computed when it is compiled: powers and logarithms for the Reed-Solomon division
+(766 bytes, and the generator), the eight masks with their format bits by rows and
+by columns (8448 bytes), and the text of each path command.
+
+The measurement program gave 7099 ns for `DigestQr::new` and 3108 ns for writing
+the SVG from a held value, on a loaded host and in the run that gave 119 ns for
+deriving a mosaic. A `DigestQr` is 304 bytes. Its SVG without captions is 3867 bytes
+for the digest measured and between 3295 and 4304 over 256 digests of one repeated
+byte. Writing it into an empty `String` grows the `String` 8 times, and into a
+`String` with room, or into a buffer on the stack, 0 times. Draw several
+presentations from one `DigestQr`: the scale and the captions belong to the SVG
+adaptor, and the symbol is not encoded again.
+
 ## Stability
 
 The mosaic's domain, symbol order, glyph assignment, geometry and SVG text are pinned
 by vectors like the other renderings, and join the wire contract in the first release
-that ships them.
+that ships them. So do the QR payload, its version 4, level Q, byte-mode profile, the
+mask rule and the SVG text of the symbol. A later payload version is a new version
+byte, and `parse_payload` names a version it does not read.
 
 The 64-emoji alphabet and the randomart character ramp are a **wire contract**, and as
 of `1.0` that contract is binding: they will not change, because a fingerprint that
