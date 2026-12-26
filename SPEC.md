@@ -233,6 +233,11 @@ footer. The input is `data` and a `label`, which may be empty.
   values or fewer the header is 20 characters. A longer label is written whole
   and makes the header longer. The label is not checked or escaped.
 
+The count of 11 lines and the widths above hold only for a label of one line. A
+label that holds a line break adds lines to the header. The caller must pass a
+single line of at most 14 scalar values from a trusted source; `SshRandomart`
+refuses a label that could break its frame.
+
 The three widths differ. This frame is fixed and does not change.
 
 ### Frame of `SshRandomart`
