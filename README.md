@@ -97,8 +97,9 @@ That installs the released version, 1.0.0, which holds `emojihash`,
 describes the `main` branch. Everything under "Unreleased" in
 [CHANGELOG.md](CHANGELOG.md) is on `main` and not in 1.0.0: `EmojiHash`,
 `DEFAULT_LENGTH` and fingerprint checking, `Randomart`, `SshRandomart`, the
-mosaic, the QR code and the command-line tool. [Command line](#command-line)
-states how to install the tool. To use the library items before a release,
+mosaic, the QR code, the command-line tool and the JavaScript module.
+[Command line](#command-line) and [JavaScript](#javascript) state how to
+install those two. To use the library items before a release,
 depend on the repository:
 
 ```bash
@@ -497,6 +498,65 @@ mismatch
 | 3 | a wrong option or value, or input or output failed |
 
 A failure prints its reason on standard error and nothing on standard output.
+
+## JavaScript
+
+`wasm/` holds the package `visual-hashing-wasm`: this library built as a
+WebAssembly module, and a JavaScript module that wraps it. A browser or another
+JavaScript host gets the output of every other caller, byte for byte, because
+the Rust code draws it. The module uses this library and the Rust standard
+library and nothing else, and it imports nothing from its host.
+
+It is not published to a package registry. Build it from a checkout:
+
+```bash
+cargo build -p visual-hashing-wasm --release --target wasm32-unknown-unknown
+```
+
+That writes `target/wasm32-unknown-unknown/release/visual_hashing_wasm.wasm`.
+Serve or ship that file beside `wasm/js/visual-hashing.mjs` and
+`wasm/js/visual-hashing.d.ts`. The JavaScript module needs no build step.
+
+```js
+import { instantiate } from "./visual-hashing.mjs";
+
+// In a browser. In Node.js, pass the bytes of the file.
+const vh = await instantiate(fetch("./visual_hashing_wasm.wasm"));
+
+const key = Uint8Array.of(0, 1, 2, 3);
+vh.emojihash(key, 3); // "🍑 🦂 🥥"
+vh.emojihashLabels(key, 3); // "peach scorpion coconut"
+vh.fingerprintMatches(key, "Peach, scorpion, coconut"); // true
+```
+
+`instantiate` takes the bytes of the file, a compiled `WebAssembly.Module`, or
+a `Response` or a promise of one, which the server sends with the media type
+`application/wasm`. `instantiateSync` takes the first two and does not wait. Each returns an object with these functions:
+
+| Function | Result |
+| --- | --- |
+| `emojihash(data, length)`, `emojihashLabels(data, length)` | the text of `emojihash` and of `emojihash_labels` |
+| `emojihashPairs(data, length)` | the text of `EmojiHash::paired`; `length` is 1 to 64 |
+| `emojiIndices(data, length)` | the symbols, as a `Uint8Array` |
+| `parseFingerprint(text)` | the symbols of a fingerprint written as emoji or as names |
+| `fingerprintMatches(data, text)` | whether the text is the fingerprint of `data` at the length of the text |
+| `randomart(data, label)` | the text of `randomart` |
+| `sshRandomart(digest, keyType, keyBits, hashLabel)` | the text of `SshRandomart` |
+| `mosaicSymbols(digest)`, `mosaicSvg(digest, description)`, `mosaicSvgFromSymbols(symbols, description)` | the 16 symbol bytes and the SVG text of the mosaic |
+| `qrPayload(digest)`, `qrMask(digest)`, `qrModules(digest)` | the 37 payload bytes, the mask pattern and the 33 rows of 33 modules of the QR code |
+| `qrSvg(digest, { scale, captions })` | the SVG text of the QR code |
+| `parseQrPayload(payload)` | the 32 digest bytes of a scanned payload |
+
+Bytes are a `Uint8Array`, an `ArrayBuffer` or a view of one. `length` is 11
+when it is left out and at most 1024, as in the command-line tool. A call that
+the Rust library refuses throws a `VisualHashingError`: its `code` names the
+reason, such as `fingerprint-unknown-symbol` or `wrong-length`, its `message` is
+the text of the Rust error, and its `detail` is the number that the code
+documents, such as a byte offset. `visual-hashing.d.ts` states every type and
+every code.
+
+`node --test wasm/test/` runs every vector under `vectors/` through the built
+module.
 
 ## Why
 

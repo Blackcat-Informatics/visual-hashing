@@ -13,7 +13,7 @@ Four things are checked, each of which has quietly drifted in real projects:
 3. The root ``LICENSE-*`` files are byte-identical to their ``LICENSES/*.txt``
    counterparts, which is the convention this repository already follows.
 4. The library has **no runtime dependencies**, and the command-line tool
-   depends on the library alone. That is a headline claim in the
+   and the WebAssembly module depend on the library alone. That is a headline claim in the
    README and the reason the dependency licence surface is as small as it is,
    so it is worth a gate rather than a habit.
 
@@ -131,7 +131,6 @@ def check_no_runtime_dependencies(failures: list[str]) -> None:
         text=True,
         check=True,
     )
-    # The command-line tool is a second package and depends on the library.
     packages = json.loads(out.stdout)["packages"]
     package = next(
         package for package in packages if package["name"] == "visual-hashing"
@@ -156,15 +155,14 @@ def check_no_runtime_dependencies(failures: list[str]) -> None:
             + ", ".join(sorted(build))
         )
 
-    tool = next(
-        package for package in packages if package["name"] == "visual-hashing-cli"
-    )
-    names = sorted(dep["name"] for dep in tool["dependencies"])
-    if names != ["visual-hashing"]:
-        failures.append(
-            "the command-line tool must depend on the library alone, found: "
-            + ", ".join(names)
-        )
+    # The other packages of the workspace depend on the library alone.
+    for name in ("visual-hashing-cli", "visual-hashing-wasm"):
+        member = next(package for package in packages if package["name"] == name)
+        names = sorted(dep["name"] for dep in member["dependencies"])
+        if names != ["visual-hashing"]:
+            failures.append(
+                f"{name} must depend on the library alone, found: " + ", ".join(names)
+            )
 
 
 def main() -> int:

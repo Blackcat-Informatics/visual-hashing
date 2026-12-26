@@ -15,6 +15,12 @@ scanner can compare: an emoji fingerprint (`src/emojihash.rs`), a randomart grid
 `visual-hash`. It prints and checks fingerprints from a shell and uses the
 library and the standard library only.
 
+`wasm/` is a third package, `visual-hashing-wasm`. `wasm/src/lib.rs` exports
+the renderings and the fingerprint check from a WebAssembly module, and
+`wasm/js/visual-hashing.mjs` wraps those exports for JavaScript, with its types
+in `wasm/js/visual-hashing.d.ts`. `wasm/test/vectors.test.mjs` runs every vector
+through the built module.
+
 [README.md](README.md) states the contract of each rendering.
 [SPEC.md](SPEC.md) states the emoji fingerprint and the randomart renderings for
 an implementation in another language; a test holds its alphabet table to the
@@ -29,11 +35,13 @@ code.
   `tests/conformance.rs` fails on any difference. The paired form of the emoji
   fingerprint has no vector; the tests check it.
 - **No runtime dependency.** `[dependencies]` in `Cargo.toml` stays empty, and
-  `cli/Cargo.toml` names the library alone.
+  `cli/Cargo.toml` and `wasm/Cargo.toml` name the library alone.
   `scripts/check-licenses.py` fails if a dependency appears. The upstream
   `blake3` crate is a development dependency only, the oracle of
   `tests/blake3_equivalence.rs`.
-- **No unsafe code.** The crate is `#![forbid(unsafe_code)]`.
+- **No unsafe code.** The crate is `#![forbid(unsafe_code)]`. The WebAssembly
+  module holds no `unsafe` block either: it allows the lint only for the
+  attribute that names an export.
 - **`no_std` with `alloc`.** The library does no input or output and builds for
   the WebAssembly and bare-metal targets that the checks below name. The
   fixed-size values are built and written without heap allocation.
@@ -57,6 +65,8 @@ cargo test --locked --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 cargo build --lib --target wasm32-unknown-unknown
 cargo build --lib --target thumbv7em-none-eabihf
+cargo build -p visual-hashing-wasm --release --target wasm32-unknown-unknown
+node --test wasm/test/
 cargo deny --workspace check
 python3 scripts/check-licenses.py
 cargo publish --locked --dry-run
@@ -75,7 +85,10 @@ A new rendering is a new, separately named item. It does not change a frozen one
    a generator script beside it that writes a new directory under `vectors/`.
 3. Read the new vectors in `tests/conformance.rs`, and add the directory to
    `include` in `Cargo.toml`.
-4. State the contract in the rustdoc of each public item and in `README.md`, and
+4. Export the rendering from `wasm/src/lib.rs` and `wasm/js/`, and check the
+   new directory in `wasm/test/vectors.test.mjs`, which fails on a directory
+   it does not know.
+5. State the contract in the rustdoc of each public item and in `README.md`, and
    record the addition in `CHANGELOG.md`. Describe the new vector directory in
    `SPEC.md`.
 

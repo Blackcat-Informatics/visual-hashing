@@ -92,3 +92,10 @@ version = "1.0.0"
 dependencies = [
  "visual-hashing",
 ]
+
+[[package]]
+name = "visual-hashing-wasm"
+version = "1.0.0"
+dependencies = [
+ "visual-hashing",
+]
