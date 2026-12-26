@@ -22,6 +22,10 @@ All notable changes to `visual-hashing` are recorded here.
   match, 1 for a mismatch and 2 for text that does not parse. The library is
   unchanged and keeps no dependency.
 
+- An accessibility section in the README: the 25 symbols whose Unicode
+  character name differs from the label, and the form to compare by ear and
+  at small sizes.
+
 - `SshRandomart`, the randomart that `ssh-keygen -lv` prints, byte for byte:
   the OpenSSH frame with the key type and size above and a hash label below,
   and `E` where a walk ends on its start square. A label that is not printable

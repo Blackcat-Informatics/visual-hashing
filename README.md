@@ -312,6 +312,60 @@ a long one is harder to forge, so choose the shortest length that covers the thr
 These are counts of distinct fingerprints. A person who compares only the first and
 last few symbols gets the strength of those symbols alone.
 
+### Accessibility
+
+The emoji form is for the eye. Two things limit it, and the label form avoids both.
+
+**By ear.** A screen reader speaks a name for each emoji, and that name comes from
+the reader or its platform, not from this crate. It can differ from the name in
+`LABELS`. The Unicode character name is one such name, and for 25 of the 64 symbols
+it is not the label. Two people who compare by voice must both read the label form,
+or one hears "spouting whale" where the other reads `whale`.
+
+| Emoji | Label | Unicode character name |
+| --- | --- | --- |
+| 🐵 | `monkey` | MONKEY FACE |
+| 🐶 | `dog` | DOG FACE |
+| 🐺 | `wolf` | WOLF FACE |
+| 🦊 | `fox` | FOX FACE |
+| 🐱 | `cat` | CAT FACE |
+| 🦁 | `lion` | LION FACE |
+| 🐯 | `tiger` | TIGER FACE |
+| 🐴 | `horse` | HORSE FACE |
+| 🦄 | `unicorn` | UNICORN FACE |
+| 🦓 | `zebra` | ZEBRA FACE |
+| 🐮 | `cow` | COW FACE |
+| 🐷 | `pig` | PIG FACE |
+| 🐭 | `mouse` | MOUSE FACE |
+| 🐹 | `hamster` | HAMSTER FACE |
+| 🐰 | `rabbit` | RABBIT FACE |
+| 🐻 | `bear` | BEAR FACE |
+| 🐼 | `panda` | PANDA FACE |
+| 🐸 | `frog` | FROG FACE |
+| 🐲 | `dragon` | DRAGON FACE |
+| 🐳 | `whale` | SPOUTING WHALE |
+| 🐝 | `bee` | HONEYBEE |
+| 🍎 | `apple` | RED APPLE |
+| 🍊 | `orange` | TANGERINE |
+| 🥝 | `kiwi` | KIWIFRUIT |
+| 🌽 | `corn` | EAR OF MAIZE |
+
+The names are those of the Unicode Character Database, version 15.1. For the
+other 39 symbols the Unicode character name, in lowercase with a hyphen for each
+space, is the label.
+
+**By eye.** Some symbols are hard to tell apart in some fonts and at small sizes.
+This crate made no study of fonts, so it gives no complete list. One group follows
+from the names alone: 🐟 `fish`, 🐠 `tropical-fish` and 🐡 `blowfish` are the three
+symbols whose Unicode character names contain `FISH`. A second group is drawn as
+the face of an animal: the 19 symbols whose Unicode character name ends in `FACE`,
+all in the table above.
+
+**Which form to compare.** Compare the label form by ear. At small sizes and
+wherever the font is not known, show the paired form, such as `🐷 pig, 🦆 duck`,
+and compare its labels. Every label is distinct, lowercase ASCII, and it parses
+back with `str::parse`; the paired form is for display and does not parse.
+
 ## Command line
 
 `visual-hash` prints and checks fingerprints from a shell. It is the package
