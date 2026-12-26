@@ -1,0 +1,8 @@
+{
+  "art": "+[ED25519-CERT 25-+\n|EX+.o.           |\n|XO.  .           |\n|o..   .          |\n|       .         |\n|        S        |\n|                 |\n|                 |\n|                 |\n|                 |\n+[SHA512/256-LONG-+",
+  "command": "",
+  "digest": "000102030405060708090a0b0c0d0e0f",
+  "hash_label": "SHA512/256-LONGER",
+  "key_label": "ED25519-CERT 256",
+  "public_key": ""
+}

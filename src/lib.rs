@@ -11,6 +11,8 @@
 //!   and speakable ("peach scorpion coconut …").
 //! - [`randomart`] — a "Drunken Bishop" ASCII-art grid, using the walk and the
 //!   character ramp of `ssh-keygen -lv`.
+//!   [`SshRandomart`] is the same walk in the exact frame of `ssh-keygen`, for
+//!   comparing with its output.
 //!
 //! A third, [`Mosaic`], draws a 32-byte digest as an 8 by 8 grid of black and
 //! white shapes in SVG, for surfaces that show pictures.
@@ -70,7 +72,7 @@ pub use emojihash::{
 };
 pub use mosaic::{Glyph, Mosaic, MosaicSvg};
 pub use qr::{DigestQr, DigestQrSvg, PayloadError};
-pub use randomart::{randomart, LabelledRandomart, Randomart};
+pub use randomart::{randomart, LabelError, LabelledRandomart, Randomart, SshRandomart};
 
 /// Runs the README's examples as doctests.
 #[cfg(doctest)]

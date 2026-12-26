@@ -1,0 +1,8 @@
+{
+  "art": "+---[RSA 2048]----+\n|         oBo+ ...|\n|      . o++%....+|\n|       +.oB.=+ =.|\n|        .=.Bo + .|\n|        S.=o=  . |\n|         =E+ .   |\n|        o *      |\n|       o =       |\n|        =o.      |\n+----[SHA256]-----+",
+  "command": "ssh-keygen -lv -E sha256 -f key.pub",
+  "digest": "dda3456497a765f98240db40e313f6ec48bcaeaf9cd48617125728f274fda8e1",
+  "hash_label": "SHA256",
+  "key_label": "RSA 2048",
+  "public_key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDWch7fF0/dONXvBw8rextyU/a/ilmL/VBdU8V9A7VP9+oR7+Vu/qX9BMOWeMGQO57qQNsMKQsHeXkJqU/o5BIJCgoq2P+SLZ7DaT+SddGNteD/LzPmKP7dI0CBtgxeIllx3cDC2kRUnRfZvcvKtmflHikLk1Pk3+I0UqyWqfxGztIxp9uIKRMfhTPAkiKdM+RWGqlaNocKm6r/Pg33NedkIjRsuIw62xmjuIMEnuUkCwbzzvsbOzE0Ea37aV+vk7u/edzDjncbE54+P5Rzhy8f5QzGq2bZ82w78LdvPb3+U7LjGLmwxpOv02mDfzN3jgiN0o7SBYwoLdENw1nrTXlT"
+}

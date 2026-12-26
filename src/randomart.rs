@@ -19,6 +19,43 @@ const HEIGHT: usize = 9;
 /// last is reserved for the end square. Matches OpenSSH's `augmentation_string`.
 const VALUES: &[u8] = b" .o+=*BOX@%&#/^";
 
+/// The square the bishop starts on, as column and row: the centre of the grid.
+const START: (usize, usize) = (WIDTH / 2, HEIGHT / 2);
+
+/// Walk `data` and return the grid as ramp characters, without the start and
+/// end marks, and the square the walk ends on as column and row.
+fn walk(data: &[u8]) -> ([[u8; WIDTH]; HEIGHT], (usize, usize)) {
+    let mut counts = [[0u32; WIDTH]; HEIGHT];
+    let (mut x, mut y) = START;
+
+    for &byte in data {
+        for shift in [0u32, 2, 4, 6] {
+            let step = (byte >> shift) & 0x3;
+            x = if step & 0x1 == 0 {
+                x.saturating_sub(1)
+            } else {
+                (x + 1).min(WIDTH - 1)
+            };
+            y = if step & 0x2 == 0 {
+                y.saturating_sub(1)
+            } else {
+                (y + 1).min(HEIGHT - 1)
+            };
+            counts[y][x] = counts[y][x].saturating_add(1);
+        }
+    }
+
+    let mut rows = [[b' '; WIDTH]; HEIGHT];
+    for (row, row_counts) in rows.iter_mut().zip(&counts) {
+        for (cell, &count) in row.iter_mut().zip(row_counts) {
+            let level = usize::try_from(count)
+                .map_or(VALUES.len() - 1, |count| count.min(VALUES.len() - 1));
+            *cell = VALUES[level];
+        }
+    }
+    (rows, (x, y))
+}
+
 /// The footer, and the header of unlabelled art: 18 columns.
 const RULE: &str = "+----------------+";
 
@@ -55,39 +92,11 @@ impl Randomart {
     /// Walk `data` and render the grid.
     #[must_use]
     pub fn new(data: &[u8]) -> Self {
-        let start = (WIDTH / 2, HEIGHT / 2);
-        let mut counts = [[0u32; WIDTH]; HEIGHT];
-        let (mut x, mut y) = start;
-
-        for &byte in data {
-            for shift in [0u32, 2, 4, 6] {
-                let step = (byte >> shift) & 0x3;
-                x = if step & 0x1 == 0 {
-                    x.saturating_sub(1)
-                } else {
-                    (x + 1).min(WIDTH - 1)
-                };
-                y = if step & 0x2 == 0 {
-                    y.saturating_sub(1)
-                } else {
-                    (y + 1).min(HEIGHT - 1)
-                };
-                counts[y][x] = counts[y][x].saturating_add(1);
-            }
-        }
-
-        let mut rows = [[b' '; WIDTH]; HEIGHT];
-        for (row, row_counts) in rows.iter_mut().zip(&counts) {
-            for (cell, &count) in row.iter_mut().zip(row_counts) {
-                let level = usize::try_from(count)
-                    .map_or(VALUES.len() - 1, |count| count.min(VALUES.len() - 1));
-                *cell = VALUES[level];
-            }
-        }
+        let (mut rows, (x, y)) = walk(data);
         // The end mark is written first: where the walk ends on its start
         // square, the start mark wins.
         rows[y][x] = b'E';
-        rows[start.1][start.0] = b'S';
+        rows[START.1][START.0] = b'S';
         Self { rows }
     }
 
@@ -139,6 +148,177 @@ impl fmt::Display for LabelledRandomart<'_> {
         }
         f.write_char('\n')?;
         f.write_str(RULE)
+    }
+}
+
+/// The longest bracketed label a border holds, in bytes. A longer one is cut
+/// to this length, brackets included, as `ssh-keygen` cuts it.
+const LABEL_FIELD: usize = WIDTH - 1;
+
+/// A label in its brackets, cut to the field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Bracketed {
+    text: [u8; LABEL_FIELD],
+    len: usize,
+}
+
+impl Bracketed {
+    fn new(label: &str) -> Result<Self, LabelError> {
+        if let Some(index) = label
+            .bytes()
+            .position(|byte| !(0x20..=0x7e).contains(&byte))
+        {
+            return Err(LabelError { index });
+        }
+        let mut text = [0u8; LABEL_FIELD];
+        let mut len = 0;
+        for byte in core::iter::once(b'[')
+            .chain(label.bytes())
+            .chain(core::iter::once(b']'))
+            .take(LABEL_FIELD)
+        {
+            text[len] = byte;
+            len += 1;
+        }
+        Ok(Self { text, len })
+    }
+
+    /// Write a border: the label centred in a rule 17 columns wide, with the
+    /// odd column to its right, between two corners.
+    fn border(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let left = (WIDTH - self.len) / 2;
+        f.write_char('+')?;
+        for _ in 0..left {
+            f.write_char('-')?;
+        }
+        for &byte in &self.text[..self.len] {
+            f.write_char(char::from(byte))?;
+        }
+        for _ in left + self.len..WIDTH {
+            f.write_char('-')?;
+        }
+        f.write_char('+')
+    }
+}
+
+/// Why [`SshRandomart::new`] refused a label: it holds a byte that is not
+/// printable ASCII, such as a control character or part of a character
+/// outside ASCII.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LabelError {
+    index: usize,
+}
+
+impl LabelError {
+    /// The byte offset of the first refused byte in the label.
+    #[must_use]
+    pub const fn index(&self) -> usize {
+        self.index
+    }
+}
+
+impl fmt::Display for LabelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the label holds a byte that is not printable ASCII at offset {}; use only the \
+             characters from space to tilde",
+            self.index
+        )
+    }
+}
+
+impl core::error::Error for LabelError {}
+
+/// The randomart that `ssh-keygen -lv` prints, byte for byte.
+///
+/// Pass the fingerprint digest that `ssh-keygen` walks, which is the hash of
+/// the public key blob and not the key: for `SHA256:` fingerprints, the 32
+/// bytes that the Base64 text after the colon encodes. `key_label` is the
+/// text of the upper border, such as `ED25519 256` or `RSA 2048`, and
+/// `hash_label` the text of the lower border, such as `SHA256`.
+///
+/// The frame is 19 columns wide on all 11 lines. Each label is written in
+/// square brackets and centred in its border, with the odd column to its
+/// right. A label longer than 14 bytes is cut so that the label and its
+/// brackets fill 16 columns; this follows the 16-byte field of the OpenSSH
+/// source and was not observed from `ssh-keygen`, whose own labels are
+/// shorter. A walk that ends on its start square shows `E` there.
+///
+/// This rendering is separate from [`Randomart`], whose frame and marks are
+/// frozen and differ. Use this one to compare with `ssh-keygen` output.
+///
+/// The value is fixed-size and is built and written without heap allocation.
+/// [`Display`](fmt::Display) writes the 11 lines joined by `\n`, with no
+/// trailing newline.
+///
+/// ```
+/// use visual_hashing::SshRandomart;
+///
+/// let digest: Vec<u8> = (0u8..16).collect();
+/// let art = SshRandomart::new(&digest, "ED25519 256", "SHA256")?;
+/// let expected = "\
+/// +--[ED25519 256]--+
+/// |EX+.o.           |
+/// |XO.  .           |
+/// |o..   .          |
+/// |       .         |
+/// |        S        |
+/// |                 |
+/// |                 |
+/// |                 |
+/// |                 |
+/// +----[SHA256]-----+";
+/// assert_eq!(art.to_string(), expected);
+/// assert!(SshRandomart::new(&digest, "ED25519\n256", "SHA256").is_err());
+/// # Ok::<(), visual_hashing::LabelError>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SshRandomart {
+    rows: [[u8; WIDTH]; HEIGHT],
+    upper: Bracketed,
+    lower: Bracketed,
+}
+
+impl SshRandomart {
+    /// Walk `digest` and frame the grid with the two labels.
+    ///
+    /// # Errors
+    ///
+    /// [`LabelError`] if either label holds a byte that is not printable
+    /// ASCII, which covers every control character. The key label is checked
+    /// first.
+    pub fn new(digest: &[u8], key_label: &str, hash_label: &str) -> Result<Self, LabelError> {
+        let upper = Bracketed::new(key_label)?;
+        let lower = Bracketed::new(hash_label)?;
+        let (mut rows, (x, y)) = walk(digest);
+        // The start mark is written first: where the walk ends on its start
+        // square, the end mark wins, as in OpenSSH.
+        rows[START.1][START.0] = b'S';
+        rows[y][x] = b'E';
+        Ok(Self { rows, upper, lower })
+    }
+
+    /// The grid, row by row. Each cell is a printable ASCII byte: a ramp
+    /// character, `S` for the start square or `E` for the end square.
+    #[must_use]
+    pub fn rows(&self) -> &[[u8; Randomart::WIDTH]; Randomart::HEIGHT] {
+        &self.rows
+    }
+}
+
+impl fmt::Display for SshRandomart {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.upper.border(f)?;
+        for row in &self.rows {
+            f.write_str("\n|")?;
+            for &cell in row {
+                f.write_char(char::from(cell))?;
+            }
+            f.write_char('|')?;
+        }
+        f.write_char('\n')?;
+        self.lower.border(f)
     }
 }
 

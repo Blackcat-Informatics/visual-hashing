@@ -18,7 +18,8 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
   nameable 64-emoji alphabet. Short, glanceable, and *speakable* (`pig duck monkey …`),
   so two people can verify a fingerprint over the phone.
 - **randomart** — a "Drunken Bishop" ASCII-art grid, drawn with the walk and the
-  character ramp of `ssh-keygen -lv`.
+  character ramp of `ssh-keygen -lv`. `SshRandomart` reproduces the output of
+  `ssh-keygen -lv` exactly, for comparing with it.
 
 For a surface that shows pictures there is a third rendering:
 
@@ -335,6 +336,8 @@ The three emoji functions treat a `length` of zero as one.
 | --- | --- |
 | `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, equality, and `FromStr` for parsing |
 | `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
+| `SshRandomart` | the randomart of `ssh-keygen -lv`, byte for byte: `new(digest, key_label, hash_label)`, `Display`, `rows()` |
+| `LabelError` | why a label of `SshRandomart` was refused |
 | `LengthError`, `ParseError` | why a length or a text was refused |
 | `Mosaic` | a 32-byte digest as an 8×8 grid of two-bit glyphs: `from_digest`, `from_symbols`, `symbols()`, `glyph(row, column)`, `svg()` |
 | `MosaicSvg` | the SVG text of a mosaic: `Display`, `described(text)` |
@@ -360,7 +363,8 @@ lands on. Counts render through the OpenSSH character ramp `" .o+=*BOX@%&#/^"` (
 space for unvisited cells); the start and end squares are marked `S` and `E`.
 
 The walk and the ramp are those of OpenSSH. Three things differ from `ssh-keygen -lv`,
-so the two outputs are not comparable:
+so the output of `randomart` is not comparable with it. To compare with
+`ssh-keygen`, use `SshRandomart`, described below.
 
 - **The input.** `ssh-keygen` walks a digest of the key. This crate walks the bytes it
   is given. Four moves per byte fill a 17×9 grid quickly, so pass a digest of at most
@@ -373,6 +377,31 @@ so the two outputs are not comparable:
 
 - **A walk that ends where it began.** This crate marks that square `S`;
   `ssh-keygen` marks it `E`.
+
+**SshRandomart.** `SshRandomart` writes what `ssh-keygen -lv` prints, byte for byte:
+the same walk in the OpenSSH frame, 19 columns on every line, with the key label
+centred in the upper border and the hash label in the lower, and `E` on a square
+where the walk both starts and ends. Pass the digest that `ssh-keygen` walks, which
+is the hash of the public key blob: for a `SHA256:` fingerprint, the 32 bytes that
+the Base64 text after the colon encodes.
+
+```rust
+use visual_hashing::SshRandomart;
+
+let digest: Vec<u8> = (0u8..16).collect();
+let art = SshRandomart::new(&digest, "ED25519 256", "SHA256")?;
+assert_eq!(art.to_string().lines().next(), Some("+--[ED25519 256]--+"));
+assert_eq!(art.to_string().lines().last(), Some("+----[SHA256]-----+"));
+# Ok::<(), visual_hashing::LabelError>(())
+```
+
+A label that holds anything but printable ASCII is refused with a `LabelError`, so a
+label cannot break the frame. A label longer than 14 characters is cut so that it
+fills the border with its brackets; that follows the 16-byte field of the OpenSSH
+source and was not observed, because the labels `ssh-keygen` writes are shorter.
+Vectors under `vectors/ssh-randomart` hold the output of `ssh-keygen -lv` from
+OpenSSH 10.6 for an Ed25519 key, an RSA key and a key whose walk ends on its start
+square, with the public key and the command beside each.
 
 All three are part of the frozen output and stay as they are.
 

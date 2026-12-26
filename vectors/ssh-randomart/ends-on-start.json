@@ -1,0 +1,8 @@
+{
+  "art": "+--[ED25519 256]--+\n|*+o.o +*oo.      |\n|o.+o =o..o       |\n|o.+.o   +        |\n| +o=   .         |\n| +. = o E        |\n|  =. = o         |\n| + o+ + .        |\n|. .o++.o         |\n|  oo+*...        |\n+----[SHA256]-----+",
+  "command": "ssh-keygen -lv -E sha256 -f key.pub",
+  "digest": "eee232ba4d717ae123bb8358436e449320940275d7058419b228b7f4c6549fe9",
+  "hash_label": "SHA256",
+  "key_label": "ED25519 256",
+  "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHl7I/LK8q3Atp9axRd6KoEfN9AKGe1wN1B1qxvHJGRu"
+}
