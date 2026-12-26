@@ -12,7 +12,8 @@ Four things are checked, each of which has quietly drifted in real projects:
    mechanisms cannot disagree.
 3. The root ``LICENSE-*`` files are byte-identical to their ``LICENSES/*.txt``
    counterparts, which is the convention this repository already follows.
-4. The library has **no runtime dependencies**. That is a headline claim in the
+4. The library has **no runtime dependencies**, and the command-line tool
+   depends on the library alone. That is a headline claim in the
    README and the reason the dependency licence surface is as small as it is,
    so it is worth a gate rather than a habit.
 
@@ -130,7 +131,11 @@ def check_no_runtime_dependencies(failures: list[str]) -> None:
         text=True,
         check=True,
     )
-    package = json.loads(out.stdout)["packages"][0]
+    # The command-line tool is a second package and depends on the library.
+    packages = json.loads(out.stdout)["packages"]
+    package = next(
+        package for package in packages if package["name"] == "visual-hashing"
+    )
 
     # `kind` is null for a normal dependency, "dev" or "build" otherwise.
     runtime = [
@@ -149,6 +154,16 @@ def check_no_runtime_dependencies(failures: list[str]) -> None:
         failures.append(
             "the library must have no build dependencies, found: "
             + ", ".join(sorted(build))
+        )
+
+    tool = next(
+        package for package in packages if package["name"] == "visual-hashing-cli"
+    )
+    names = sorted(dep["name"] for dep in tool["dependencies"])
+    if names != ["visual-hashing"]:
+        failures.append(
+            "the command-line tool must depend on the library alone, found: "
+            + ", ".join(names)
         )
 
 

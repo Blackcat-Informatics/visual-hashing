@@ -312,6 +312,93 @@ a long one is harder to forge, so choose the shortest length that covers the thr
 These are counts of distinct fingerprints. A person who compares only the first and
 last few symbols gets the strength of those symbols alone.
 
+## Command line
+
+`visual-hash` prints and checks fingerprints from a shell. It is the package
+`visual-hashing-cli` in `cli/`, and it uses this library and the Rust standard
+library and nothing else. Install it from a checkout, or from the repository:
+
+```bash
+cargo install --path cli
+cargo install --git https://github.com/Blackcat-Informatics/visual-hashing visual-hashing-cli
+```
+
+The bytes come from a file with `--file PATH`, from hexadecimal digits with
+`--hex HEX`, or from standard input when neither is given. The tool holds the
+whole input in memory, so the input must fit there.
+
+```text
+$ visual-hash --hex 00010203
+🍑 🦂 🥥 🦉 🐌 🦀 🌽 🐳 🐻 🍒 🐶
+$ visual-hash --format pairs --length 3 --hex 00010203
+🍑 peach, 🦂 scorpion, 🥥 coconut
+$ visual-hash --format labels --file id_ed25519.pub
+```
+
+`--format` selects the output:
+
+| Format | Output |
+| --- | --- |
+| `emoji` | the text of `emojihash`; the default |
+| `labels` | the text of `emojihash_labels` |
+| `pairs` | each emoji with its name, as `EmojiHash::paired` writes them |
+| `randomart` | the text of `randomart` for the input bytes themselves, which are meant to be a digest of at most 32 bytes; `--label TEXT` sets the header label |
+| `json` | one object on one line |
+
+`--length N` sets the number of symbols and is 11 without the option. Printing
+accepts 0 to 1024, and 0 prints one symbol, as `emojihash` does. The option does
+not apply to `randomart`, which draws every input byte, and is refused with it.
+
+**JSON.** The object is on one line and always holds these seven keys:
+
+```text
+$ visual-hash --format json --length 3 --hex 00010203
+{"bits":18,"emoji":"🍑 🦂 🥥","indices":[60,48,61],"input_bytes":4,"labels":"peach scorpion coconut","length":3,"pairs":"🍑 peach, 🦂 scorpion, 🥥 coconut"}
+```
+
+| Key | Value |
+| --- | --- |
+| `bits` | the number of digest bits the fingerprint carries: six for each symbol |
+| `emoji` | the `emoji` format |
+| `indices` | the symbols, each a number from 0 to 63 |
+| `input_bytes` | the number of input bytes |
+| `labels` | the `labels` format |
+| `length` | the number of symbols |
+| `pairs` | the `pairs` format |
+
+A later version may add a key. It does not remove or rename one, and it does not
+change the meaning of one.
+
+**Checking.** `verify` takes a fingerprint as one argument, written as emoji or
+as names by the rules of [Checking a fingerprint](#checking-a-fingerprint). It
+compares the text with the fingerprint of the input at the length of `--length`,
+which is 11 without the option and at most 64. It prints `match` or `mismatch`.
+A correct fingerprint of another length is a mismatch, so a short prefix does not
+pass. A text of more than 64 symbols does not parse.
+
+Text that begins with a hyphen is read as an option. Put `--` before a
+fingerprint that comes from elsewhere, so that no such text is read as one:
+`visual-hash verify --file key.pub -- "$FINGERPRINT"`. `--help` and `--version`
+are whole invocations and are refused beside any other argument.
+
+```text
+$ visual-hash verify --hex 00010203 "peach scorpion coconut owl snail crab corn whale bear cherries dog"
+match
+$ visual-hash verify --hex 00010203 "peach scorpion"
+mismatch
+```
+
+**Exit status.**
+
+| Status | Meaning |
+| --- | --- |
+| 0 | the output was printed, or the fingerprint matches |
+| 1 | the fingerprint does not match |
+| 2 | the fingerprint text does not parse |
+| 3 | a wrong option or value, or input or output failed |
+
+A failure prints its reason on standard error and nothing on standard output.
+
 ## Why
 
 A fingerprint only helps if a human can read it back, so the emoji alphabet favours
