@@ -16,7 +16,8 @@ const WIDTH: usize = 17;
 const HEIGHT: usize = 9;
 
 /// Character ramp indexed by visit count. The first slot (count 0) is blank; the
-/// last is reserved for the end square. Matches OpenSSH's `augmentation_string`.
+/// last is drawn for every count of 14 or more. Matches OpenSSH's
+/// `augmentation_string`.
 const VALUES: &[u8] = b" .o+=*BOX@%&#/^";
 
 /// The square the bishop starts on, as column and row: the centre of the grid.

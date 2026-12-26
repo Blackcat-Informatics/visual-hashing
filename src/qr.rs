@@ -723,8 +723,9 @@ impl<'a> DigestQrSvg<'a> {
     /// unit, as `width` and `height` attributes. A scale of 0 sets no size,
     /// which is the default.
     ///
-    /// Four pixels for each module is the smallest scale at which decoding was
-    /// checked; the symbol with its quiet zone is then 164 pixels square.
+    /// Four pixels for each module is the documented minimum: damaged and
+    /// low-contrast images were checked only at that scale. The symbol with
+    /// its quiet zone is then 164 pixels square.
     #[must_use]
     pub const fn scaled(mut self, pixels_per_module: u16) -> Self {
         self.scale = pixels_per_module;

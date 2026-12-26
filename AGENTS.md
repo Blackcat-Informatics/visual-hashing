@@ -26,7 +26,8 @@ code.
 
 - **Frozen output.** An existing public item keeps its signature and its output,
   byte for byte. The vectors under `vectors/` pin every rendering, and
-  `tests/conformance.rs` fails on any difference.
+  `tests/conformance.rs` fails on any difference. The paired form of the emoji
+  fingerprint has no vector; the tests check it.
 - **No runtime dependency.** `[dependencies]` in `Cargo.toml` stays empty, and
   `cli/Cargo.toml` names the library alone.
   `scripts/check-licenses.py` fails if a dependency appears. The upstream
@@ -39,14 +40,15 @@ code.
 - **Generated vectors.** The scripts under `python/scripts/` write the files
   under `vectors/` from the Python reference
   `python/scripts/reference_visual_hashing.py`. Do not edit a vector by hand.
-- **One licence expression.** Every file carries
+- **One licence expression.** Every file except the licence texts carries
   `SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0`, in its own
   header or through `REUSE.toml`. `scripts/check-licenses.py` checks this.
 
 ## Checks
 
 Run the checks that cover what you changed. These are the checks of
-`CONTRIBUTING.md` and of `.github/workflows/ci.yml`:
+`.github/workflows/ci.yml`. `CONTRIBUTING.md` lists the same commands and one
+more, which prints the file list of the package:
 
 ```bash
 cargo fmt --all --check

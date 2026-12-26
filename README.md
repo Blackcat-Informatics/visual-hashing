@@ -37,32 +37,70 @@ fingerprint of the bytes it should describe.
 
 ## What it looks like
 
-Given a 32-byte Ed25519 public key, `visual-hashing` renders:
+Given the 32 bytes `00` to `1f`, `visual-hashing` renders:
 
 ```text
-emojihash   🐷 🦆 🐵 🦋 🍎 🍐 🦊 🐸 🐟 🍒 🍎
-  (spoken)  pig duck monkey butterfly apple pear fox frog fish cherries apple
+emojihash   🍒 🐼 🐠 🦞 🐲 🍒 🐳 🦊 🐊 🐊 🐰
+  (spoken)  cherries panda tropical-fish lobster dragon cherries whale fox crocodile crocodile rabbit
 
-randomart   +--[ED25519 256   ]+
-            |      =  .o .    |
-            |     = +   o . ..|
-            |      * . .   .o+|
-            |     . + o     +*|
-            |    . o S   . +.=|
-            |     o     . . BE|
-            |          .   = O|
-            |           . o X=|
-            |           .*+@O=|
+randomart   +----------------+
+            |^^O@@E.          |
+            |@@O++..          |
+            |o+.. ..          |
+            |       .         |
+            |        S        |
+            |                 |
+            |                 |
+            |                 |
+            |                 |
             +----------------+
 ```
 
-Flip a single bit of the key and the emoji change completely. The randomart follows the
-bytes it is given, so draw it from a digest of the key and it changes completely too.
+```rust
+use visual_hashing::{emojihash, emojihash_labels, randomart};
+
+let bytes: Vec<u8> = (0u8..32).collect();
+assert_eq!(emojihash(&bytes, 11), "🍒 🐼 🐠 🦞 🐲 🍒 🐳 🦊 🐊 🐊 🐰");
+assert_eq!(
+    emojihash_labels(&bytes, 11),
+    "cherries panda tropical-fish lobster dragon cherries whale fox crocodile crocodile rabbit"
+);
+assert_eq!(
+    randomart(&bytes, ""),
+    "\
++----------------+
+|^^O@@E.          |
+|@@O++..          |
+|o+.. ..          |
+|       .         |
+|        S        |
+|                 |
+|                 |
+|                 |
+|                 |
++----------------+"
+);
+```
+
+Flip a single bit of the input and the emoji change completely. The randomart follows
+the bytes it is given: these bytes count upwards, so the walk stays in one corner. Draw
+it from a digest of the key and the walk covers the grid and changes completely too.
 
 ## Install
 
 ```bash
 cargo add visual-hashing
+```
+
+That installs the released version, 1.0.0, which holds `emojihash`,
+`emojihash_labels`, `emoji_indices`, `randomart` and the alphabet. This document
+describes the `main` branch. Everything under "Unreleased" in
+[CHANGELOG.md](CHANGELOG.md) is on `main` and not in 1.0.0: `EmojiHash` and
+fingerprint checking, `Randomart`, `SshRandomart`, the mosaic, the QR code and the
+command-line tool. To use those before a release, depend on the repository:
+
+```bash
+cargo add visual-hashing --git https://github.com/Blackcat-Informatics/visual-hashing
 ```
 
 ## Usage
@@ -389,6 +427,11 @@ $ visual-hash --format pairs --length 3 --hex 00010203
 $ visual-hash --format labels --file id_ed25519.pub
 ```
 
+The tool fingerprints the bytes it is given and knows no file format. For a
+public key file those bytes are the whole line, with the key type and the comment,
+so two files of one key with different comments give different fingerprints. To
+fingerprint the key alone, pass its decoded bytes or a digest of them with `--hex`.
+
 `--format` selects the output:
 
 | Format | Output |
@@ -396,7 +439,7 @@ $ visual-hash --format labels --file id_ed25519.pub
 | `emoji` | the text of `emojihash`; the default |
 | `labels` | the text of `emojihash_labels` |
 | `pairs` | each emoji with its name, as `EmojiHash::paired` writes them |
-| `randomart` | the text of `randomart` for the input bytes themselves, which are meant to be a digest of at most 32 bytes; `--label TEXT` sets the header label |
+| `randomart` | the text of `randomart` for the input bytes themselves, which are meant to be a digest of at most 32 bytes; `--label TEXT` sets the header label, and is refused with any other format and when it holds a control character |
 | `json` | one object on one line |
 
 `--length N` sets the number of symbols and is 11 without the option. Printing
@@ -480,13 +523,15 @@ The three emoji functions treat a `length` of zero as one.
 | Type | Purpose |
 | --- | --- |
 | `EmojiHash` | an emoji fingerprint of 1 to 64 symbols: `new`, `Display`, `labels()`, `paired()`, `indices()`, `bits()`, equality, and `FromStr` for parsing |
+| `EmojiLabels`, `EmojiPairs` | the label form and the paired form of an `EmojiHash`, from `labels()` and `paired()`: `Display` |
 | `Randomart` | the 17×9 grid: `new`, `Display`, `labelled(label)`, `rows()` |
+| `LabelledRandomart` | a `Randomart` with a header label, from `labelled(label)`: `Display` |
 | `SshRandomart` | the randomart of `ssh-keygen -lv`, byte for byte: `new(digest, key_type, key_bits, hash_label)`, `Display`, `rows()` |
 | `LabelError`, `LabelField` | why a label of `SshRandomart` was refused, and which label |
 | `LengthError`, `ParseError` | why a length or a text was refused |
 | `Mosaic` | a 32-byte digest as an 8×8 grid of two-bit glyphs: `from_digest`, `from_symbols`, `symbols()`, `glyph(row, column)`, `svg()` |
 | `MosaicSvg` | the SVG text of a mosaic: `Display`, `described(text)` |
-| `Glyph` | the four cell glyphs: `Empty`, `Solid`, `LeftHalf`, `TopHalf` |
+| `Glyph` | the four cell glyphs: `Empty`, `Solid`, `LeftHalf`, `TopHalf`; `symbol()` gives the two-bit value |
 | `DigestQr` | a 32-byte digest as a version 4, level Q QR code: `new`, `payload()`, `mask()`, `module(row, column)`, `parse_payload(bytes)`, `svg()` |
 | `DigestQrSvg` | the SVG text of the symbol: `Display`, `scaled(pixels)`, `captioned(lines)` |
 | `PayloadError` | why scanned bytes are not a payload: wrong magic, unsupported version or wrong length |
@@ -499,8 +544,9 @@ you want to render it yourself. `DEFAULT_LENGTH` is the conventional 11 symbols.
 **emojihash.** BLAKE3 in extendable-output (XOF) mode produces exactly
 `ceil(length × 6 / 8)` bytes; those bits are consumed six at a time, most-significant
 first, and each 6-bit symbol (`0..64`) selects one entry from the alphabet. Using a XOF
-rather than a truncated fixed hash means any `length` is well-defined and a prefix of a
-longer fingerprint is *not* a shorter one (the whole digest shifts).
+rather than a truncated fixed hash means any `length` is well-defined. The output is a
+stream, so the symbols of a shorter fingerprint are the first symbols of a longer one
+for the same data. A check therefore compares at one stated length.
 
 **randomart.** A bishop starts in the centre of a 17×9 grid and makes four diagonal
 moves per input byte (two bits each), incrementing a visit counter on every square it
@@ -525,7 +571,8 @@ so the output of `randomart` is not comparable with it:
 All three are part of the frozen output and stay as they are. To compare with
 `ssh-keygen`, use `SshRandomart`.
 
-**SshRandomart.** `SshRandomart` writes what `ssh-keygen -lv` prints, byte for byte:
+**SshRandomart.** `SshRandomart` writes the randomart that `ssh-keygen -lv` prints
+below its fingerprint line, byte for byte:
 the same walk in the OpenSSH frame, 19 columns on every line, with the key type and
 size centred in the upper border and the hash label in the lower, and `E` on a
 square where the walk both starts and ends. Pass the digest of the fingerprint that
@@ -698,7 +745,9 @@ or a user's notes has to keep meaning what it meant.
 The API is frozen on the same terms: an existing item keeps its signature and its
 output. New items and new, separately named renderings are additions and arrive in
 minor versions. Vectors under `vectors/` pin every rendering byte-for-byte, and CI
-fails on any drift.
+fails on any drift. One text form has no vector of its own: the paired form of the
+emoji fingerprint, which is made of the emoji and the label that the vectors pin and
+is checked by the tests.
 
 **No dependencies.** Not a short list — none. The crate carries its own one-shot
 BLAKE3 (`src/blake3.rs`), so there is no build script, no C compiler and nothing
