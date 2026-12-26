@@ -250,12 +250,28 @@ def qr_parse_payload(payload: bytes) -> bytes | str:
     return payload[5:]
 
 
+def _gf_tables() -> tuple[list[int], list[int]]:
+    """Powers of 2 and logarithms to base 2 in the field of 256 elements."""
+    powers = []
+    value = 1
+    for _ in range(255):
+        powers.append(value)
+        value <<= 1
+        if value & 0x100:
+            value ^= 0x11D
+    logarithms = [0] * 256
+    for exponent, power in enumerate(powers):
+        logarithms[power] = exponent
+    return powers, logarithms
+
+
+_GF_POWERS, _GF_LOGARITHMS = _gf_tables()
+
+
 def _gf_multiply(a: int, b: int) -> int:
-    product = 0
-    for i in reversed(range(8)):
-        product = (product << 1) ^ ((product >> 7) * 0x11D)
-        product ^= ((b >> i) & 1) * a
-    return product
+    if a == 0 or b == 0:
+        return 0
+    return _GF_POWERS[(_GF_LOGARITHMS[a] + _GF_LOGARITHMS[b]) % 255]
 
 
 def _qr_parity(data: bytes) -> bytes:
@@ -331,11 +347,13 @@ def _qr_format_positions(copy: int) -> list[tuple[int, int]]:
 
 
 def _qr_format_bits(mask: int) -> int:
-    data = (0b11 << 3) | mask  # level Q is written as 11
+    data = ((0b11 << 3) | mask) << 10  # level Q is written as 11
+    # Long division by x^10 + x^8 + x^5 + x^4 + x^2 + x + 1; the remainder is the check.
     remainder = data
-    for _ in range(10):
-        remainder = (remainder << 1) ^ ((remainder >> 9) * 0x537)
-    return ((data << 10) | remainder) ^ 0x5412
+    for bit in range(14, 9, -1):
+        if (remainder >> bit) & 1:
+            remainder ^= 0b10100110111 << (bit - 10)
+    return (data | remainder) ^ 0b101010000010010
 
 
 _QR_MASKS: Final = (
@@ -439,8 +457,16 @@ def qr_svg(rows: list[str], scale: int = 0, captions: tuple[str, ...] = ()) -> s
     parts.append(
         ' role="img"><title>QR code of a BLAKE3 identity</title>'
         f'<rect width="{extent}" height="{height}" fill="white"/>'
-        '<path fill="black" shape-rendering="crispEdges" d="'
     )
+    # The captions come first; the ground of the symbol is painted over them.
+    for i, line in enumerate(captions):
+        parts.append(
+            f'<text x="20.5" y="{extent + 2 + 3 * i}" font-family="monospace" font-size="2" '
+            f'text-anchor="middle" fill="black">{_xml_text(line)}</text>'
+        )
+    if captions:
+        parts.append(f'<rect width="{extent}" height="{extent}" fill="white"/>')
+    parts.append('<path fill="black" shape-rendering="crispEdges" d="')
     for y, row in enumerate(rows):
         previous = None
         x = 0
@@ -458,11 +484,5 @@ def qr_svg(rows: list[str], scale: int = 0, captions: tuple[str, ...] = ()) -> s
                 parts.append(f"m{start - previous} 0")
             parts.append(f"h{length}v1h-{length}z")
             previous = start
-    parts.append('"/>')
-    for i, line in enumerate(captions):
-        parts.append(
-            f'<text x="20.5" y="{extent + 2 + 3 * i}" font-family="monospace" font-size="2" '
-            f'text-anchor="middle" fill="black">{_xml_text(line)}</text>'
-        )
-    parts.append("</svg>")
+    parts.append('"/></svg>')
     return "".join(parts)

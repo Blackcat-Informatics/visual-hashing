@@ -179,17 +179,21 @@ const fn inverts(index: usize, row: usize, column: usize) -> bool {
 }
 
 /// The 15 format bits of level Q with mask `index`: five data bits, the ten
-/// bits of their BCH remainder, and the fixed format mask.
+/// bits of their BCH(15, 5) check, and the fixed format mask.
 const fn format_bits(index: usize) -> u32 {
     // Level Q is written as the two bits `11`.
-    let data = (0b11 << 3) | index as u32;
+    let data = ((0b11 << 3) | index as u32) << 10;
+    // The check is the remainder of the data bits divided by the generator
+    // `x^10 + x^8 + x^5 + x^4 + x^2 + x + 1`, by long division from the top.
     let mut remainder = data;
-    let mut i = 0;
-    while i < 10 {
-        remainder = (remainder << 1) ^ ((remainder >> 9) * 0x537);
-        i += 1;
+    let mut bit = 14;
+    while bit >= 10 {
+        if remainder >> bit & 1 == 1 {
+            remainder ^= 0b101_0011_0111 << (bit - 10);
+        }
+        bit -= 1;
     }
-    ((data << 10) | remainder) ^ 0x5412
+    (data | remainder) ^ 0b101_0100_0001_0010
 }
 
 const MASKS: [Mask; 8] = {
@@ -252,51 +256,22 @@ const MASKS: [Mask; 8] = {
     masks
 };
 
-/// Multiply in the field of 256 elements that QR uses, reduced by the
-/// polynomial `0x11D`.
-const fn multiply(a: u8, b: u8) -> u8 {
-    let mut product = 0u32;
-    let mut i = 8;
-    while i > 0 {
-        i -= 1;
-        product = (product << 1) ^ ((product >> 7) * 0x11D);
-        product ^= ((b as u32 >> i) & 1) * a as u32;
-    }
-    product as u8
-}
-
-/// The Reed-Solomon generator of degree 26, without its leading coefficient
-/// of 1 and with the highest remaining power first.
-const GENERATOR: [u8; BLOCK_PARITY] = {
-    let mut generator = [0u8; BLOCK_PARITY];
-    generator[BLOCK_PARITY - 1] = 1;
-    let mut root = 1u8;
-    let mut degree = 0;
-    while degree < BLOCK_PARITY {
-        let mut i = 0;
-        while i < BLOCK_PARITY {
-            generator[i] = multiply(generator[i], root);
-            if i + 1 < BLOCK_PARITY {
-                generator[i] ^= generator[i + 1];
-            }
-            i += 1;
-        }
-        root = multiply(root, 2);
-        degree += 1;
-    }
-    generator
-};
-
-/// Powers of 2 in the field: `POWERS[i]` is 2 to the power `i`. The table is
-/// twice the length of the cycle of 255, so that the sum of two logarithms
-/// indexes it without a reduction.
+/// Powers of the element 2 in the field of 256 elements that QR uses, whose
+/// elements are polynomials over one bit reduced by `x^8 + x^4 + x^3 + x^2 + 1`:
+/// `POWERS[i]` is 2 to the power `i`. The table is twice the length of the
+/// cycle of 255, so that the sum of two logarithms indexes it without a
+/// reduction.
 const POWERS: [u8; 510] = {
     let mut powers = [0u8; 510];
-    let mut value = 1u8;
+    let mut value = 1u16;
     let mut i = 0;
     while i < 510 {
-        powers[i] = value;
-        value = multiply(value, 2);
+        powers[i] = value as u8;
+        // Times `x`, then less the modulus where a ninth bit appears.
+        value <<= 1;
+        if value & 0x100 != 0 {
+            value ^= 0x11D;
+        }
         i += 1;
     }
     powers
@@ -314,33 +289,61 @@ const LOGARITHMS: [u8; 256] = {
     logarithms
 };
 
-/// The logarithm of each coefficient of [`GENERATOR`]. None is 0.
+/// The Reed-Solomon generator of degree 26, highest power first: the product
+/// of `x + 2^i` for `i` from 0 to 25. Its leading coefficient is 1.
+const GENERATOR: [u8; BLOCK_PARITY + 1] = {
+    let mut generator = [0u8; BLOCK_PARITY + 1];
+    generator[0] = 1;
+    let mut degree = 0;
+    while degree < BLOCK_PARITY {
+        // Times `x + root`: each coefficient gains `root` times the one
+        // before it. Going down keeps the one before unchanged until used.
+        let root = degree;
+        let mut i = degree + 1;
+        while i > 0 {
+            let before = generator[i - 1];
+            if before != 0 {
+                generator[i] ^= POWERS[LOGARITHMS[before as usize] as usize + root];
+            }
+            i -= 1;
+        }
+        degree += 1;
+    }
+    generator
+};
+
+/// The logarithm of each coefficient of [`GENERATOR`] after the leading 1.
+/// None of them is 0.
 const GENERATOR_LOGARITHMS: [u8; BLOCK_PARITY] = {
     let mut logarithms = [0u8; BLOCK_PARITY];
     let mut i = 0;
     while i < BLOCK_PARITY {
-        assert!(GENERATOR[i] != 0);
-        logarithms[i] = LOGARITHMS[GENERATOR[i] as usize];
+        assert!(GENERATOR[i + 1] != 0);
+        logarithms[i] = LOGARITHMS[GENERATOR[i + 1] as usize];
         i += 1;
     }
     logarithms
 };
 
 /// The 26 error-correction codewords of one block of 24 data codewords: the
-/// remainder of the data, shifted up 26 places, divided by the generator.
+/// remainder of the data, as a polynomial raised by 26 powers, divided by the
+/// generator.
 fn parity(data: &[u8]) -> [u8; BLOCK_PARITY] {
-    let mut remainder = [0u8; BLOCK_PARITY];
-    for &byte in data {
-        let factor = byte ^ remainder[0];
-        remainder.copy_within(1.., 0);
-        remainder[BLOCK_PARITY - 1] = 0;
-        if factor != 0 {
-            let factor = usize::from(LOGARITHMS[usize::from(factor)]);
-            for (slot, &coefficient) in remainder.iter_mut().zip(&GENERATOR_LOGARITHMS) {
-                *slot ^= POWERS[usize::from(coefficient) + factor];
-            }
+    let mut work = [0u8; BLOCK_DATA + BLOCK_PARITY];
+    work[..BLOCK_DATA].copy_from_slice(data);
+    for lead in 0..BLOCK_DATA {
+        // Subtract the multiple of the generator that clears the leading term.
+        let factor = work[lead];
+        if factor == 0 {
+            continue;
+        }
+        let factor = usize::from(LOGARITHMS[usize::from(factor)]);
+        for (slot, &coefficient) in work[lead + 1..].iter_mut().zip(&GENERATOR_LOGARITHMS) {
+            *slot ^= POWERS[usize::from(coefficient) + factor];
         }
     }
+    let mut remainder = [0u8; BLOCK_PARITY];
+    remainder.copy_from_slice(&work[BLOCK_DATA..]);
     remainder
 }
 
@@ -518,8 +521,8 @@ pub enum PayloadError {
         found: u8,
     },
     /// The payload is not [`DigestQr::PAYLOAD_LEN`] bytes long. A scanner that
-    /// returns text, drops zero bytes or substitutes characters changes the
-    /// length; use one that returns the raw bytes.
+    /// returns text can drop zero bytes or substitute characters, and that
+    /// often changes the length; use one that returns the raw bytes.
     WrongLength {
         /// The number of bytes found.
         found: usize,
@@ -660,6 +663,9 @@ impl DigestQr {
     /// Recover the digest from payload bytes that a scanner returned.
     ///
     /// The bytes are taken as they are: no text decoding, trimming or repair.
+    /// A payload of the right form is accepted whatever its digest bytes are,
+    /// so bytes that a scanner altered without changing the form come back as
+    /// another digest. Compare the result with the expected digest in full.
     ///
     /// # Errors
     ///
@@ -728,9 +734,11 @@ impl<'a> DigestQrSvg<'a> {
     /// Write lines of text below the picture, such as a label and the full
     /// canonical identity.
     ///
-    /// Each line is drawn outside the symbol and its quiet zone, in a strip
-    /// that is added to the height of the picture, and changes neither the
-    /// payload nor any module. The text is escaped: a carriage return is
+    /// Each line belongs to a strip that is added to the height of the
+    /// picture, below the symbol and its quiet zone, and changes neither the
+    /// payload nor any module. The symbol and its quiet zone are painted
+    /// after the text, so a glyph that reaches above the strip, such as a
+    /// letter under stacked marks, is covered and never covers a module. The text is escaped: a carriage return is
     /// written as a character reference, and a control character other than
     /// tab, line feed and carriage return is written as U+FFFD, as are U+FFFE
     /// and U+FFFF.
@@ -842,9 +850,29 @@ impl fmt::Display for DigestQrSvg<'_> {
         write!(
             f,
             " role=\"img\"><title>QR code of a BLAKE3 identity</title>\
-<rect width=\"{EXTENT}\" height=\"{height}\" fill=\"white\"/>\
-<path fill=\"black\" shape-rendering=\"crispEdges\" d=\""
+<rect width=\"{EXTENT}\" height=\"{height}\" fill=\"white\"/>"
         )?;
+
+        // The captions come first and the ground of the symbol is painted
+        // over them, so that no glyph reaches the quiet zone or a module.
+        let mut baseline = EXTENT + 2;
+        for line in self.captions {
+            write!(
+                f,
+                "<text x=\"20.5\" y=\"{baseline}\" font-family=\"monospace\" font-size=\"2\" \
+text-anchor=\"middle\" fill=\"black\">"
+            )?;
+            crate::xml::write_text(f, line)?;
+            f.write_str("</text>")?;
+            baseline = baseline.saturating_add(CAPTION_PITCH);
+        }
+        if !self.captions.is_empty() {
+            write!(
+                f,
+                "<rect width=\"{EXTENT}\" height=\"{EXTENT}\" fill=\"white\"/>"
+            )?;
+        }
+        f.write_str("<path fill=\"black\" shape-rendering=\"crispEdges\" d=\"")?;
 
         // Each run of dark modules in a row is one rectangle, one unit high.
         // The first of a row is placed absolutely and the others relative to
@@ -868,20 +896,7 @@ impl fmt::Display for DigestQrSvg<'_> {
                 previous = Some(start);
             }
         }
-        f.write_str("\"/>")?;
-
-        let mut baseline = EXTENT + 2;
-        for line in self.captions {
-            write!(
-                f,
-                "<text x=\"20.5\" y=\"{baseline}\" font-family=\"monospace\" font-size=\"2\" \
-text-anchor=\"middle\" fill=\"black\">"
-            )?;
-            crate::xml::write_text(f, line)?;
-            f.write_str("</text>")?;
-            baseline = baseline.saturating_add(CAPTION_PITCH);
-        }
-        f.write_str("</svg>")
+        f.write_str("\"/></svg>")
     }
 }
 

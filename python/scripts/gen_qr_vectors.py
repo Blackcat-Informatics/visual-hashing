@@ -55,6 +55,8 @@ DIGEST_CASES += [(f"mask-{mask}", _digest_with_mask(mask)) for mask in range(8)]
 _SVG_CASES = [
     ("scaled", _SEQ32, 4, ()),
     ("captioned", _SEQ32, 0, ("Dataset: example", _SEQ32.hex()[:32], _SEQ32.hex()[32:])),
+    # Marks stacked on a letter reach far above its line.
+    ("stacked-marks", _SEQ32, 4, ("W" + "\u030b" * 80, "A\u0301\u0301\u0301")),
     ("scaled-and-escaped", _ONES32, 6, ('id <a&b> "q" \x08 \r\n\t \x85 \ufffe end',)),
 ]
 

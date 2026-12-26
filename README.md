@@ -265,9 +265,11 @@ assert_eq!(
 ```
 
 The payload is bytes and not text. Read a card with a QR decoder that returns the
-raw payload bytes; a camera application that shows text is not that interface, and
-`parse_payload` refuses what such an application makes of a payload: a dropped zero
-byte or a substituted character changes the length. The example program draws a card
+raw payload bytes; a camera application that shows text is not that interface. Text
+handling can drop a zero byte or substitute a character. `parse_payload` refuses the
+result where its length or header changed, and a substitution that keeps both comes
+back as another digest, which only the comparison of the whole digest catches. The
+example program draws a card
 and checks a scan, here with `rsvg-convert` and ZBar:
 
 ```bash
@@ -286,7 +288,8 @@ four modules on every side, black on an explicit white background. Give every mo
 the same whole number of pixels, at least four; `scaled(4)` sets a width of 164
 pixels. `captioned` writes lines of text below the quiet zone, in a strip that makes
 the picture taller. The captions are escaped, use the viewer's `monospace` font, and
-change no module. About 32 characters fit on a line.
+change no module. The symbol and its quiet zone are painted after the text, so a
+glyph that reaches above the strip is covered. About 32 characters fit on a line.
 
 A scan shows that a card carries a digest. It does not show that the digest is the
 right one or that any content matches it: comparing the whole digest, and verifying
@@ -421,8 +424,7 @@ unit width, once for each side on which the light run is at least four units wid
 while the other is at least one unit wide, and treats the border of the symbol as
 light. That is the reading of the
 [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library),
-and the vectors pin the result. The code is written for this one profile and is not
-taken from that library.
+and the vectors pin the result.
 
 `python/scripts/check_qr.py` compares the symbols with programs this project did not
 write. For the 13 vector digests and 300 others:
@@ -451,42 +453,41 @@ only if it returns the exact 37 bytes. No read returned other bytes.
 | 4 pixels: Gaussian blur, sigma 2.5 pixels | 0 of 13 | 0 of 13 |
 | 4 pixels: JPEG at quality 5 | 13 of 13 | 13 of 13 |
 | 4 pixels: rotated 30 degrees on white | 13 of 13 | 13 of 13 |
-| 4 pixels: white square, 6 by 6 modules | 13 of 13 | 13 of 13 |
-| 4 pixels: black square, 6 by 6 modules | 13 of 13 | 13 of 13 |
-| 4 pixels: black square, 9 by 9 modules | 13 of 13 | 13 of 13 |
-| 4 pixels: black square, 12 by 12 modules | 8 of 13 | 8 of 13 |
-| 4 pixels: black stroke 2 modules wide, corner to corner | 13 of 13 | 13 of 13 |
+| 4 pixels: white square at the centre, 6 by 6 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square at the centre, 6 by 6 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square at the centre, 9 by 9 modules | 13 of 13 | 13 of 13 |
+| 4 pixels: black square near the centre, 12 by 12 modules | 8 of 13 | 8 of 13 |
+| 4 pixels: black stroke 2 modules wide, from module (0, 8) to module (25, 32) | 13 of 13 | 13 of 13 |
+| 4 pixels: black stroke 2 modules wide, corner to corner of the symbol | 13 of 13 | 0 of 13 |
 | 4 pixels: quiet zone cut off | 13 of 13 | 13 of 13 |
 
-The quiet zone is part of the documented card, although both decoders read these
-clean images without it. Four pixels for each module is the documented minimum
-because it is the smallest scale at which every case above from blur to stroke was
-checked; the readings at smaller scales are of unchanged images only. The table
-states what these two decoders did with these images. It is not a promise that a
-given share of any damage is corrected.
+Each square covers modules around the centre of the symbol, and each stroke is drawn
+between the named modules, given as row and column; where damage falls decides the
+result. Both decoders also read the SVG vectors with captions, one of which stacks
+marks far above its line. The quiet zone is part of the documented card, although
+both decoders read these clean images without it. Four pixels for each module is the
+documented minimum because the damaged and low-contrast images were made only at
+that scale; the readings at smaller scales are of unchanged images. The table states
+what these two decoders did with these images. It is not a promise that a given
+share of any damage is corrected.
 
-Encoding uses fixed-size values on the stack and calls no allocator. It holds three
-kinds of table that are computed when the crate is compiled: logarithms for the
-Reed-Solomon division (766 bytes and the generator), the eight masks with their
-format bits by rows and by columns (8448 bytes), and the text of each path command.
-Counted as instructions for each call, which the load of the host does not change:
+Encoding uses fixed-size values on the stack and calls no allocator. Its working
+arrays are 1657 bytes: the payload, the data codewords, the two division buffers
+and their remainders, the interleaved codewords, the data modules by rows and by columns, one candidate
+symbol by rows and by columns, and the best candidate. The stack frame the compiler
+makes of them was not measured. The crate holds three kinds of table that are
+computed when it is compiled: powers and logarithms for the Reed-Solomon division
+(766 bytes, and the generator), the eight masks with their format bits by rows and
+by columns (8448 bytes), and the text of each path command.
 
-| Variant | `DigestQr::new` | Write the SVG |
-| --- | --- | --- |
-| As shipped | 126774 | 40958 |
-| Reed-Solomon by bitwise multiplication | 136521 | |
-| Each candidate turned at run time for its columns | 133678 | |
-| Line score by walking run lengths | 253341 | |
-| One write for each number in the path | | 139573 |
-
-The measurement program gave 7703 ns for `DigestQr::new` and 2765 ns for writing
-the SVG from a held value, on the same loaded host and in the run that gave
-152 ns for deriving a mosaic. A `DigestQr` is 304 bytes. Its SVG without captions is
-3867 bytes for the digest measured and between 3295 and 4304 over 256
-digests of one repeated byte. Writing it into an empty `String` grows the `String`
-8 times, and into a `String` with room, or into a buffer on the stack, 0 times.
-Draw several presentations from one `DigestQr`: the scale and the captions belong to
-the SVG adaptor, and the symbol is not encoded again.
+The measurement program gave 7099 ns for `DigestQr::new` and 3108 ns for writing
+the SVG from a held value, on a loaded host and in the run that gave 119 ns for
+deriving a mosaic. A `DigestQr` is 304 bytes. Its SVG without captions is 3867 bytes
+for the digest measured and between 3295 and 4304 over 256 digests of one repeated
+byte. Writing it into an empty `String` grows the `String` 8 times, and into a
+`String` with room, or into a buffer on the stack, 0 times. Draw several
+presentations from one `DigestQr`: the scale and the captions belong to the SVG
+adaptor, and the symbol is not encoded again.
 
 ## Stability
 

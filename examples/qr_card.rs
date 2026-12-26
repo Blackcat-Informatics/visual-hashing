@@ -26,7 +26,7 @@ use std::process::ExitCode;
 use visual_hashing::DigestQr;
 
 fn digest_of(hex: &str) -> Option<[u8; 32]> {
-    if hex.len() != 64 || !hex.is_ascii() {
+    if hex.len() != 64 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
     let mut digest = [0u8; 32];

@@ -19,7 +19,8 @@ Three parts must hold, and the script fails if one does not:
    `qrencode`, whose mask policy differs.
 2. Decoders. The card of every vector digest, drawn by the Rust example and
    turned into an image at four pixels for each module, is read by ZBar and by
-   ZXing, and each returns the exact payload bytes.
+   ZXing, and each returns the exact payload bytes. So is every SVG vector with
+   captions, including one whose caption stacks marks far above its line.
 3. The example's `check` command accepts what ZBar read.
 
 Two more parts are measured and printed, and never fail the script: smaller
@@ -29,6 +30,7 @@ scales, and a fixed set of damaged or low-contrast images.
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import shutil
 import subprocess
@@ -51,6 +53,7 @@ from reference_visual_hashing import (
 )
 
 SAMPLE = 300
+VECTORS = Path(__file__).resolve().parents[2] / "vectors"
 SCALE = 4
 TOOLS = ("rsvg-convert", "zbarimg", "qrencode", "magick")
 
@@ -75,13 +78,17 @@ CONDITIONS: list[tuple[str, list[str]]] = [
     ("Gaussian blur, sigma 2.5 pixels", ["-blur", "0x2.5"]),
     ("JPEG at quality 5", ["-quality", "5"]),
     ("rotated 30 degrees on white", ["-background", "white", "-rotate", "30"]),
-    ("white square, 6 by 6 modules", ["-fill", "white", "-draw", _box(13, 6)]),
-    ("black square, 6 by 6 modules", ["-fill", "black", "-draw", _box(13, 6)]),
-    ("black square, 9 by 9 modules", ["-fill", "black", "-draw", _box(12, 9)]),
-    ("black square, 12 by 12 modules", ["-fill", "black", "-draw", _box(10, 12)]),
+    ("white square at the centre, 6 by 6 modules", ["-fill", "white", "-draw", _box(13, 6)]),
+    ("black square at the centre, 6 by 6 modules", ["-fill", "black", "-draw", _box(13, 6)]),
+    ("black square at the centre, 9 by 9 modules", ["-fill", "black", "-draw", _box(12, 9)]),
+    ("black square near the centre, 12 by 12 modules", ["-fill", "black", "-draw", _box(10, 12)]),
     (
-        "black stroke 2 modules wide, corner to corner",
+        "black stroke 2 modules wide, from module (0, 8) to module (25, 32)",
         ["-stroke", "black", "-strokewidth", str(2 * SCALE), "-draw", "line 48,16 147,116"],
+    ),
+    (
+        "black stroke 2 modules wide, corner to corner of the symbol",
+        ["-stroke", "black", "-strokewidth", str(2 * SCALE), "-draw", "line 16,16 147,147"],
     ),
     ("quiet zone cut off", ["-crop", "132x132+16+16", "+repage"]),
 ]
@@ -158,15 +165,18 @@ def check_encoders(card: Path) -> bool:
     digests += [generator.randbytes(32) for _ in range(SAMPLE)]
     function = _qr_function_modules()
     failures = 0
+    equal = 0
     same_mask = 0
     masks = set()
     for digest in digests:
         expected = _nayuki(digest)
         masks.add(expected[0])
-        if qr_modules(digest) != expected:
+        reference, rust = qr_modules(digest), _rust(card, digest)
+        equal += reference == expected and rust == expected
+        if reference != expected:
             failures += 1
             print(f"FAIL reference differs from qrcodegen for {digest.hex()}")
-        if _rust(card, digest) != expected:
+        if rust != expected:
             failures += 1
             print(f"FAIL Rust differs from qrcodegen for {digest.hex()}")
         other_mask, other_rows = _qrencode(digest)
@@ -180,8 +190,8 @@ def check_encoders(card: Path) -> bool:
                 print(f"FAIL symbol differs from qrencode under one mask for {digest.hex()}")
     print(
         f"encoders: {len(digests)} digests, masks drawn {sorted(masks)}; "
-        f"Rust and the reference equal qrcodegen in {len(digests) - failures} of {len(digests)}; "
-        f"codewords equal qrencode; qrencode chose the same mask for {same_mask}"
+        f"Rust and the reference equal qrcodegen in {equal} of {len(digests)}; "
+        f"failures {failures}; qrencode chose the same mask for {same_mask}"
     )
     return failures == 0
 
@@ -210,6 +220,19 @@ def check_decoders(card: Path, work: Path) -> tuple[bool, list[tuple[bytes, Path
             if done.returncode != status:
                 good = False
                 print(f"FAIL check of {name} exited with {done.returncode}, expected {status}")
+    # The frozen SVG vectors, with their captions, at the same width.
+    captioned = sorted((VECTORS / "qr-svg").glob("*.json"))
+    for path in captioned:
+        case = json.loads(path.read_text(encoding="utf-8"))
+        svg = work / f"vector-{path.stem}.svg"
+        png = work / f"vector-{path.stem}.png"
+        svg.write_text(case["svg"], encoding="utf-8")
+        _run(["rsvg-convert", "--width", str(41 * SCALE), str(svg), "-o", str(png)])
+        for decoder, read in DECODERS:
+            if read(png) != qr_payload(bytes.fromhex(case["digest"])):
+                good = False
+                print(f"FAIL {decoder} did not return the payload of the vector {path.stem}")
+    print(f"decoders: {len(captioned)} captioned SVG vectors read by both: {good}")
     print(
         f"decoders: {len(cards)} cards at {SCALE} pixels for each module "
         f"({41 * SCALE} pixels wide); ZBar and ZXing each returned the exact payload: {good}"
