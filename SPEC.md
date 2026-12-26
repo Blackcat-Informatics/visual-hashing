@@ -18,8 +18,9 @@ line break is the single character U+000A, and no rendering ends with one.
 
 This document does not specify the mosaic or the QR code of a digest.
 [README.md](README.md) states their derivation, geometry and QR parameters. It
-does not state the SVG text or the order in which a payload is refused; for those
-the Rust source and the vectors are the only statement. Their vector files are
+does not state the SVG text or the order in which a payload is refused; the
+Python reference `python/scripts/reference_visual_hashing.py`, the Rust source
+and the vectors state those. Their vector files are
 described in [Vector files](#vector-files).
 
 ## Emoji fingerprint

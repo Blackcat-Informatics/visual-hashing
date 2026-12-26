@@ -8,16 +8,6 @@ All notable changes to `visual-hashing` are recorded here.
 
 ## [Unreleased]
 
-### Fixed
-
-- Documents and comments that the code contradicts. The README said a shorter
-  fingerprint is not the beginning of a longer one; it is. `CONTRIBUTING.md`
-  told a contributor to regenerate vectors on a behavior change; existing
-  vectors never change. The README sample at the top names its input and is
-  asserted by a test. The licence notes, the issue and pull request templates
-  and the package description name what the repository holds. No output
-  changes.
-
 ### Added
 
 - `SPEC.md`, a specification of the emoji fingerprint, its parsing and the
@@ -78,6 +68,14 @@ All notable changes to `visual-hashing` are recorded here.
 - `DEFAULT_LENGTH`, the conventional 11 symbols.
 
 ### Fixed
+
+- Documents and comments that the code contradicts. The README said a shorter
+  fingerprint is not the beginning of a longer one; it is. `CONTRIBUTING.md`
+  told a contributor to regenerate vectors on a behavior change; existing
+  vectors never change. The README sample at the top names its input and is
+  asserted by a test. The licence notes, the issue and pull request templates
+  and the package description name what the repository holds. No output
+  changes.
 
 - `randomart` no longer overflows a visit counter on an input above 1 GiB,
   where a debug build panicked and a release build drew a wrapped count. The

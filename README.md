@@ -18,8 +18,8 @@ Comparing 64 hex characters by eye is error-prone and nobody actually does it.
   nameable 64-emoji alphabet. Short, glanceable, and *speakable* (`pig duck monkey …`),
   so two people can verify a fingerprint over the phone.
 - **randomart** — a "Drunken Bishop" ASCII-art grid, drawn with the walk and the
-  character ramp of `ssh-keygen -lv`. `SshRandomart` reproduces the output of
-  `ssh-keygen -lv` exactly, for comparing with it.
+  character ramp of `ssh-keygen -lv`. `SshRandomart` reproduces the randomart
+  that `ssh-keygen -lv` prints exactly, for comparing with it.
 
 For a surface that shows pictures there is a third rendering:
 
@@ -84,7 +84,7 @@ assert_eq!(
 
 Flip a single bit of the input and the emoji change completely. The randomart follows
 the bytes it is given: these bytes count upwards, so the walk stays in one corner. Draw
-it from a digest of the key and the walk covers the grid and changes completely too.
+it from a digest of the key and the walk spreads over the grid and changes completely too.
 
 ## Install
 
@@ -95,9 +95,11 @@ cargo add visual-hashing
 That installs the released version, 1.0.0, which holds `emojihash`,
 `emojihash_labels`, `emoji_indices`, `randomart` and the alphabet. This document
 describes the `main` branch. Everything under "Unreleased" in
-[CHANGELOG.md](CHANGELOG.md) is on `main` and not in 1.0.0: `EmojiHash` and
-fingerprint checking, `Randomart`, `SshRandomart`, the mosaic, the QR code and the
-command-line tool. To use those before a release, depend on the repository:
+[CHANGELOG.md](CHANGELOG.md) is on `main` and not in 1.0.0: `EmojiHash`,
+`DEFAULT_LENGTH` and fingerprint checking, `Randomart`, `SshRandomart`, the
+mosaic, the QR code and the command-line tool. [Command line](#command-line)
+states how to install the tool. To use the library items before a release,
+depend on the repository:
 
 ```bash
 cargo add visual-hashing --git https://github.com/Blackcat-Informatics/visual-hashing
