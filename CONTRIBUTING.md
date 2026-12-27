@@ -60,6 +60,9 @@ https://gist.github.com/paudley/9dc0e45e79ad668b4c74b6c55a93e710
 CLA Assistant asks for your signature on your first pull request. One
 signature covers every Blackcat Informatics® repository that refers to it.
 
+Contributors are responsible for the provenance and licensing of everything they
+submit, regardless of the tools, methods or assistance used in its creation.
+
 ## Licence of contributions
 
 Contributions are accepted under **MIT OR Apache-2.0 OR MulanPSL-2.0**. By
