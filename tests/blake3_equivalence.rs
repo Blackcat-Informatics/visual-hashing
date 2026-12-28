@@ -1,12 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Blackcat Informatics® Inc. <paudley@blackcatinformatics.ca>
 // SPDX-License-Identifier: MIT OR Apache-2.0 OR MulanPSL-2.0
 
-//! Proof that the in-tree BLAKE3 agrees with the upstream implementation.
-//!
-//! `visual-hashing` carries its own one-shot BLAKE3 so that it ships with no
-//! runtime dependencies (see `src/blake3.rs`). The `blake3` crate is kept as a
-//! dev-dependency purely as the oracle for this file — it is never built by
-//! consumers of the library.
+//! Checks that the in-tree BLAKE3 agrees with `thin-rust-blake3`.
 //!
 //! The comparison runs through the public API rather than the private hash, so
 //! it covers the 6-bit slicing in `emoji_indices` as well as the digest.
@@ -36,14 +31,11 @@ impl SplitMix64 {
     }
 }
 
-/// What `emoji_indices` must produce, computed from the upstream digest.
+/// What `emoji_indices` must produce, computed from the oracle's output.
 fn oracle_indices(data: &[u8], length: usize) -> Vec<usize> {
     let wanted = length.max(1);
     let mut digest = vec![0u8; (wanted * 6).div_ceil(8)];
-    blake3::Hasher::new()
-        .update(data)
-        .finalize_xof()
-        .fill(&mut digest);
+    thin_rust_blake3::hash_xof(data, &mut digest);
 
     let mut out = Vec::with_capacity(wanted);
     let mut acc: u64 = 0;
@@ -72,7 +64,7 @@ const INPUT_LENS: &[usize] = &[
 const EMOJI_LENS: &[usize] = &[1, 2, 3, 11, 41, 42, 43, 84, 85, 86, 87, 169, 170, 171, 256];
 
 #[test]
-fn matches_upstream_across_every_boundary() {
+fn matches_oracle_across_every_boundary() {
     let mut rng = SplitMix64(0x5653_4841_5348_0001);
 
     for &input_len in INPUT_LENS {
@@ -90,7 +82,7 @@ fn matches_upstream_across_every_boundary() {
 /// Structured inputs can expose carry and padding mistakes that random bytes
 /// mask, so repeat the sweep over degenerate patterns.
 #[test]
-fn matches_upstream_for_degenerate_inputs() {
+fn matches_oracle_for_degenerate_inputs() {
     for &input_len in INPUT_LENS {
         for fill in [0x00u8, 0xff, 0x55] {
             let data = vec![fill; input_len];

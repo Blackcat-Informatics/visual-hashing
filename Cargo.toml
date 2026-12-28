@@ -45,7 +45,5 @@ members = ["cli", "wasm"]
 exclude = ["measure"]
 
 [dev-dependencies]
-# Not a dependency of the library: the upstream implementation is kept as an
-# oracle so `tests/blake3_equivalence.rs` can prove that `src/blake3.rs` agrees
-# with it byte for byte. Dev-dependencies are never built by consumers.
-blake3 = "1"
+# The equivalence test uses a separate BLAKE3 implementation as its oracle.
+thin-rust-blake3 = "0.1.1"

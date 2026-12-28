@@ -811,13 +811,9 @@ transitive to audit in a crate you are embedding next to key material. It is
 allocate; only the functions that return a `String` or a `Vec` do. The crate links
 `alloc` for those, so a `no_std` program provides a global allocator.
 
-That implementation is not taken on trust: the upstream
-[`blake3`](https://crates.io/crates/blake3) crate is kept as a *dev*-dependency
-purely as an oracle, and `tests/blake3_equivalence.rs` diffs the two across every
-block, chunk and subtree boundary on each CI run. Published known-answer vectors
-are pinned separately, so agreement is checked against a fixed external answer
-too. Being portable rather than SIMD, it is built for auditability over
-throughput — the right trade for fingerprinting keys and checksums.
+The equivalence test compares the in-tree implementation with
+`thin-rust-blake3` across block, chunk and subtree boundaries. Published
+known-answer vectors provide a separate check against fixed external answers.
 
 ## Provenance
 

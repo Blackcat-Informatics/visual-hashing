@@ -99,8 +99,8 @@ All notable changes to `visual-hashing` are recorded here.
 - The stability statement says that new items and new named renderings are
   additions.
 - The minimum supported Rust version is 1.101.0.
-- Updated six transitive development dependencies used by the upstream BLAKE3
-  conformance tests.
+- The BLAKE3 equivalence tests use `thin-rust-blake3` as their reference
+  implementation.
 
 ## [1.0.0] - 2026-09-17
 

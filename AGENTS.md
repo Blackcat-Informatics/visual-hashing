@@ -36,9 +36,9 @@ code.
   fingerprint has no vector; the tests check it.
 - **No runtime dependency.** `[dependencies]` in `Cargo.toml` stays empty, and
   `cli/Cargo.toml` and `wasm/Cargo.toml` name the library alone.
-  `scripts/check-licenses.py` fails if a dependency appears. The upstream
-  `blake3` crate is a development dependency only, the oracle of
-  `tests/blake3_equivalence.rs`.
+  `scripts/check-licenses.py` fails if a dependency appears. The
+  `thin-rust-blake3` crate is the test oracle in `tests/blake3_equivalence.rs`
+  and is a development dependency.
 - **No unsafe code.** The crate is `#![forbid(unsafe_code)]`. The WebAssembly
   module holds no `unsafe` block either: it allows the lint only for the
   attribute that names an export.
