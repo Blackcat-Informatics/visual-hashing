@@ -92,19 +92,9 @@ it from a digest of the key and the walk spreads over the grid and changes compl
 cargo add visual-hashing
 ```
 
-That installs the released version, 1.0.0, which holds `emojihash`,
-`emojihash_labels`, `emoji_indices`, `randomart` and the alphabet. This document
-describes the `main` branch. Everything under "Unreleased" in
-[CHANGELOG.md](CHANGELOG.md) is on `main` and not in 1.0.0: `EmojiHash`,
-`DEFAULT_LENGTH` and fingerprint checking, `Randomart`, `SshRandomart`, the
-mosaic, the QR code, the command-line tool and the JavaScript module.
-[Command line](#command-line) and [JavaScript](#javascript) state how to
-install those two. To use the library items before a release,
-depend on the repository:
-
-```bash
-cargo add visual-hashing --git https://github.com/Blackcat-Informatics/visual-hashing
-```
+Version 1.1.0 includes the fingerprint types and renderings described below.
+See [Command line](#command-line) and [JavaScript](#javascript) for those
+installation instructions.
 
 ## Usage
 
@@ -795,10 +785,9 @@ adaptor, and the symbol is not encoded again.
 
 ## Stability
 
-The mosaic's domain, symbol order, glyph assignment, geometry and SVG text are pinned
-by vectors like the other renderings, and join the wire contract in the first release
-that ships them. So do the QR payload, its version 4, level Q, byte-mode profile, the
-mask rule and the SVG text of the symbol. A later payload version is a new version
+The wire contract covers the mosaic's domain, symbol order, glyph assignment,
+geometry and SVG text. It also covers the QR payload, its version 4, level Q,
+byte-mode profile, mask rule and SVG text. Conformance vectors pin both renderings. A later payload version is a new version
 byte, and `parse_payload` names a version it does not read.
 
 The 64-emoji alphabet and the randomart character ramp are a **wire contract**, and as

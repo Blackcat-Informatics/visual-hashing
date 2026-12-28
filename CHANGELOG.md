@@ -8,6 +8,8 @@ All notable changes to `visual-hashing` are recorded here.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - `visual-hashing-wasm` in `wasm/`: the renderings and the fingerprint check as
@@ -97,6 +99,8 @@ All notable changes to `visual-hashing` are recorded here.
 - The stability statement says that new items and new named renderings are
   additions.
 - The minimum supported Rust version is 1.101.0.
+- Updated six transitive development dependencies used by the upstream BLAKE3
+  conformance tests.
 
 ## [1.0.0] - 2026-09-17
 
