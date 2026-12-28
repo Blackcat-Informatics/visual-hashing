@@ -34,7 +34,7 @@ The library must keep **zero runtime dependencies** — that claim is in the
 README and is the reason the dependency licence surface stays small, so
 `scripts/check-licenses.py` fails the build if one appears. `src/blake3.rs`
 exists for the same reason; if you change it, `tests/blake3_equivalence.rs`
-must still agree with the upstream `blake3` crate, and the frozen vectors must
+must still agree with `thin-rust-blake3`, and the frozen vectors must
 still pass byte-for-byte.
 
 `measure/` holds a measurement of rendering cost and output size. It is not a

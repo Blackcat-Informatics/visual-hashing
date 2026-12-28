@@ -20,10 +20,9 @@
 //! whole slice at once lets all of that collapse into one recursive descent
 //! over the subtree structure.
 //!
-//! Correctness is checked, not assumed. The unit tests below pin published
-//! known-answer vectors, and `tests/blake3_equivalence.rs` diffs this
-//! implementation against the upstream `blake3` crate across every block,
-//! chunk and subtree boundary.
+//! The unit tests pin published known-answer vectors.
+//! `tests/blake3_equivalence.rs` compares this implementation against
+//! `thin-rust-blake3` across block, chunk and subtree boundaries.
 
 const BLOCK_LEN: usize = 64;
 const CHUNK_LEN: usize = 1024;
@@ -280,9 +279,7 @@ mod tests {
     /// every structural boundary: empty, sub-block, exact block, sub-chunk,
     /// exact chunk, and the first three subtree splits.
     ///
-    /// These are independent of the `blake3` dev-dependency on purpose — if
-    /// both this code and the oracle were wrong in the same way, only a fixed
-    /// external answer would notice.
+    /// Fixed external answers catch discrepancies shared by both implementations.
     #[test]
     fn published_known_answers() {
         const CASES: &[(usize, &str)] = &[

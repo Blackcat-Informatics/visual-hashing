@@ -4,7 +4,7 @@
 [package]
 name = "visual-hashing"
 description = "Human-friendly visual fingerprints for keys and checksums: a nameable 64-emoji BLAKE3 hash (emojihash), OpenSSH randomart, a shape mosaic and a QR code of a digest"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 rust-version = "1.101.0"
 license = "MIT OR Apache-2.0 OR MulanPSL-2.0"
@@ -45,7 +45,5 @@ members = ["cli", "wasm"]
 exclude = ["measure"]
 
 [dev-dependencies]
-# Not a dependency of the library: the upstream implementation is kept as an
-# oracle so `tests/blake3_equivalence.rs` can prove that `src/blake3.rs` agrees
-# with it byte for byte. Dev-dependencies are never built by consumers.
-blake3 = "1"
+# The equivalence test uses a separate BLAKE3 implementation as its oracle.
+thin-rust-blake3 = "0.1.1"

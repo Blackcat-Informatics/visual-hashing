@@ -109,15 +109,10 @@ third-party notice obligation attached to using it. `src/blake3.rs` is a
 first-party implementation of the part of BLAKE3 this crate needs, written for
 that reason; it is not a copy of the BLAKE3 reference implementation.
 
-Development and CI pull in the upstream
-[`blake3`](https://crates.io/crates/blake3) crate as a test oracle, along with
-its dependencies. Those are **dev-dependencies**: Cargo never builds them for
-consumers of this library, and they are not part of anything this project
-distributes. They are permissively licensed (`CC0-1.0 OR Apache-2.0 OR
-Apache-2.0 WITH LLVM-exception` for `blake3`, `CC0-1.0 OR MIT-0 OR Apache-2.0`
-for `constant_time_eq`, `MIT OR Apache-2.0` for the rest), and `deny.toml` holds
-the list that CI
-enforces.
+The conformance tests depend on `thin-rust-blake3`, which depends on
+`thin-rust-error`. Both are licensed under `MIT OR Apache-2.0 OR MulanPSL-2.0`.
+Cargo builds these dependencies only for development and CI. CI checks their
+licences against `deny.toml`.
 
 `src/randomart.rs` implements the walk of OpenSSH's "Drunken Bishop" algorithm
 from its description rather than from OpenSSH source. The border texts of
